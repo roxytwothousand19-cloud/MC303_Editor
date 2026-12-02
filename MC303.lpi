@@ -48,6 +48,10 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
+        <Filename Value="src\uMc303Tones.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
         <Filename Value="src\uKnobModel.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>

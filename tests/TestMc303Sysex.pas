@@ -244,6 +244,25 @@ begin
     Mc303ReadValue(mpPitchOffsetFine, Mc303ParamBytes(mpPitchOffsetFine, $B3), 0, lValue) and
     (lValue = $B3), True));
 
+  { het Tone Number: twee bytes [CC#00, PC - 1] }
+  Check('Tone Number is twee bytes', '2', IntToStr(Mc303ParamSize(mpToneNumber)));
+  Check('Tone Number deel 1', IntToHex(RolandAddr([$00, $40, $18, $00]), 8),
+    IntToHex(Mc303Addr(mpToneNumber, 1), 8));
+  Check('101 Bass 1 (CC00 64, PC 10)', '40 09', Hex(Mc303ParamBytes(mpToneNumber, 64 * 128 + 9)));
+  Check('Sky Vox (CC00 71, PC 35)', '47 22', Hex(Mc303ParamBytes(mpToneNumber, 71 * 128 + 34)));
+  Check('Tone Number DT1 deel 1', 'F0 41 10 00 03 12 00 40 18 00 40 09 5F F7',
+    Hex(Mc303SetParam($10, mpToneNumber, 1, 64 * 128 + 9)));
+  Check('Tone Number RQ1', 'F0 41 10 00 03 11 00 40 18 00 00 00 00 02 26 F7',
+    Hex(Mc303RequestParam($10, mpToneNumber, 1)));
+  Check('lezen 40 09', IntToStr(64 * 128 + 9),
+    IntToStr(Ord(Mc303ReadValue(mpToneNumber, B([$40, $09]), 0, lValue)) * lValue));
+  Check('Tone Number standaard (CC00 64, PC 1)', '64 0', Format('%d %d', [Mc303Params[mpToneNumber].Default shr 7,
+    Mc303Params[mpToneNumber].Default and 127]));
+  Check('Tone Number bereik', '0..16383', Format('%d..%d', [Mc303Params[mpToneNumber].Min,
+    Mc303Params[mpToneNumber].Max]));
+  Check('reeks Tone Number t/m Rx. channel', '3',
+    IntToStr(Mc303RangeSize(mpToneNumber, mpRxChannel)));
+
   { de standaardwaarden uit het handboek }
   lOk := True;
   for lId := mpRxPitchBend to mpRxSoft do

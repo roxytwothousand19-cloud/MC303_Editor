@@ -31,7 +31,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Graphics, uKnob, uKnobPaint,
-  uSegDisplay, uLedSwitch, uEnvelopeView, uMc303Sysex;
+  uSegDisplay, uLedSwitch, uEnvelopeView, uMc303Sysex, uMc303Tones, Menus;
 
 type
   { Een knop of schakelaar is veranderd: AId is de parameter, APart het deel (0 = een
@@ -48,6 +48,7 @@ type
     Knob: TKnob;
     Switch: TLedSwitch;
     Display: TSegDisplay;
+    Box: TPanel;                                // de naam van het instrument (Tone Number)
   end;
 
   TLfoPanel = record
@@ -73,6 +74,8 @@ type
     FLfo: array[0..1] of TLfoPanel;
     FValueName: TLabel;
     FValueDisplay: TSegDisplay;
+    FToneMenu: TPopupMenu;
+    FToneMenuIndex: Integer;                    // de binding van het vakje waar het menu voor open is
     FBuildParent: TWinControl;
     FOnParamChange: TMc303ParamEvent;
     FOnNeedData: TMc303NeedEvent;
@@ -89,6 +92,11 @@ type
     function NewPage: TPanel;
     function CachedValue(AId: TMc303ParamId; APart: Integer): Integer;
     procedure ShowOn(AIndex, AValue: Integer);
+    function ToneCaption(APart, AValue: Integer): string;
+    procedure RefreshTone(APart: Integer);
+    procedure BuildToneMenu;
+    procedure BoxClick(Sender: TObject);
+    procedure ToneMenuClick(Sender: TObject);
     procedure Rebind(AIndex: Integer; AId: TMc303ParamId; APart: Integer);
     procedure UpdateEnvelopes;
     procedure ApplyValue(AIndex, AValue: Integer);
@@ -116,6 +124,9 @@ type
     { Vraagt (via OnNeedData) de waarden die nu in beeld zijn en die niet bij het verbinden al
       zijn opgevraagd. Roep dit aan nadat er verbonden is. }
     procedure RequestVisible;
+    { Kiest een instrument voor een part: AValue is CC#00 * 128 + (PC - 1), zie uMc303Tones. Dit is
+      wat het keuzemenu doet; het zet de naam in het vakje en meldt het via OnParamChange. }
+    procedure SelectTone(APart, AValue: Integer);
     property OnParamChange: TMc303ParamEvent read FOnParamChange write FOnParamChange;
     property OnNeedData: TMc303NeedEvent read FOnNeedData write FOnNeedData;
   end;
@@ -266,6 +277,8 @@ begin
   begin
     if Switch <> nil then
       Switch.SetCheckedSilent(AValue <> 0);
+    if Box <> nil then
+      Box.Caption := ToneCaption(Part, AValue);
     if Knob <> nil then
     begin
       Knob.SetValueSilent(AValue);
@@ -312,6 +325,8 @@ begin
   for i := 0 to High(FBind) do
     if (FBind[i].Id = AId) and (FBind[i].Part = APart) then
       ShowOn(i, AValue);
+  if AId = mpUseForRhythm then
+    RefreshTone(APart);                         // een ritmepart toont de naam van een ritmeset
   UpdateEnvelopes;
 end;
 
@@ -335,11 +350,20 @@ begin
     FBind[AIndex].Display.Value := AValue;
   UpdateEnvelopes;
 
+  if lId = mpUseForRhythm then
+    RefreshTone(lPart);
+
   lName := Mc303Params[lId].Name;
+  if lId = mpToneNumber then
+  begin
+    lName := 'Instrument: ' + ToneCaption(lPart, AValue);
+    FValueDisplay.Value := Mc303TonePc(AValue);           // het programmanummer
+  end
+  else
+    FValueDisplay.Value := AValue;
   if lPart > 0 then
     lName := lName + '  (part ' + IntToStr(lPart) + ')';
   FValueName.Caption := lName;
-  FValueDisplay.Value := AValue;
   if Assigned(FOnParamChange) then
     FOnParamChange(Self, lId, lPart, AValue);
 end;
@@ -477,7 +501,8 @@ const
     mpPartLevel, mpPartPan, mpToneCutoff, mpToneResonance, mpToneAttack, mpToneDecay,
     mpToneRelease, mpToneVibratoRate, mpToneVibratoDepth, mpToneVibratoDelay, mpChorusSend,
     mpReverbSend);
-  cColX: array[0..cCols - 1] of Integer = (84, 120, 172, 208, 264, 300, 336, 392, 428, 464, 520, 556);
+  cColX: array[0..cCols - 1] of Integer = (
+    264, 300, 352, 388, 444, 480, 516, 572, 608, 644, 700, 736);
   cColHead: array[0..cCols - 1] of string = (
     'level', 'pan', 'cutoff', 'res', 'attack', 'decay', 'release', 'rate', 'depth', 'delay',
     'chorus', 'reverb');
@@ -487,13 +512,16 @@ const
   cGroupText: array[0..cGroups - 1] of string = (
     'volume', 'pan', 'TVF', 'TVF / TVA envelope', 'vibrato', 'send level');
 var
-  lPart, i, lY, lLeft, lRight, lWidth: Integer;
+  lPart, i, lY, lLeft, lRight, lWidth, lIndex: Integer;
   lSwitch: TLedSwitch;
+  lBox: TPanel;
 begin
   FPages[1] := NewPage;
+  BuildToneMenu;
 
   AddLabel(0, 4, 42, 'part', True, taCenter);
   AddLabel(44, 4, 28, 'on', True, taCenter);
+  AddLabel(74, 4, 170, 'instrument', True, taCenter);
   for i := 0 to cGroups - 1 do
   begin
     // het kopje midden boven zijn kolommen, zo breed als de tekst nodig heeft
@@ -520,9 +548,123 @@ begin
     NewBinding(mpRxNoteMessage, lPart, nil, lSwitch, nil);
     lSwitch.OnChange := @SwitchChange;
 
+    // de naam van het instrument; klikken opent het keuzemenu
+    lBox := TPanel.Create(Self);
+    lBox.Parent := FBuildParent;
+    lBox.SetBounds(74, lY + 1, 170, 21);
+    lBox.BevelOuter := bvLowered;
+    lBox.Alignment := taLeftJustify;
+    lBox.ParentColor := False;
+    lBox.Color := $F0C8A0;                       // het lichtblauw van het oude programma (BGR)
+    lBox.ParentFont := False;
+    lBox.Font.Size := 8;
+    lBox.Cursor := crHandPoint;
+    lBox.Hint := 'Click to choose the instrument';
+    lIndex := NewBinding(mpToneNumber, lPart, nil, nil, nil);
+    FBind[lIndex].Box := lBox;
+    lBox.Tag := lIndex;
+    lBox.OnClick := @BoxClick;
+    lBox.Caption := ToneCaption(lPart, CachedValue(mpToneNumber, lPart));
+
     for i := 0 to cCols - 1 do
       CreateKnob(cColId[i], lPart, cColX[i], lY, cKnob, cKnob, ksDial, []);
   end;
+end;
+
+{ ---- de instrumenten ---- }
+
+{ De tekst in het vakje: de naam van het instrument, of bij een ritmepart (Use For Rhythm Part is
+  niet uit) de naam van de ritmeset. }
+function TMc303Frame.ToneCaption(APart, AValue: Integer): string;
+begin
+  Result := Mc303ToneText(AValue, CachedValue(mpUseForRhythm, APart) <> 0);
+end;
+
+{ Ververst de vakjes van een part, bijvoorbeeld als bekend wordt dat het een ritmepart is. }
+procedure TMc303Frame.RefreshTone(APart: Integer);
+var
+  i: Integer;
+begin
+  for i := 0 to High(FBind) do
+    if (FBind[i].Box <> nil) and (FBind[i].Part = APart) then
+      ShowOn(i, CachedValue(mpToneNumber, APart));
+end;
+
+procedure TMc303Frame.SelectTone(APart, AValue: Integer);
+var
+  i: Integer;
+begin
+  for i := 0 to High(FBind) do
+    if (FBind[i].Box <> nil) and (FBind[i].Part = APart) then
+    begin
+      ShowOn(i, AValue);
+      ApplyValue(i, AValue);
+      Exit;
+    end;
+end;
+
+const
+  cRhythmTag = 100000;                // Tag van een ritmeset in het menu: cRhythmTag + PC
+
+{ Een regel in een menu: een & in een naam (Brass&Strings) zou anders een sneltoets zijn. }
+function MenuText(const AName: string): string;
+begin
+  Result := StringReplace(AName, '&', '&&', [rfReplaceAll]);
+end;
+
+{ Het keuzemenu: een submenu per bank met zijn tonen, en een submenu met de ritmesets. }
+procedure TMc303Frame.BuildToneMenu;
+var
+  lBank, i: Integer;
+  lParent, lItem: TMenuItem;
+begin
+  FToneMenu := TPopupMenu.Create(Self);
+  for lBank := 1 to MC303_BANKS do
+  begin
+    lParent := TMenuItem.Create(FToneMenu);
+    lParent.Caption := Format('%.2d  %s', [lBank, MenuText(Mc303BankName[lBank])]);
+    FToneMenu.Items.Add(lParent);
+    for i := Low(Mc303Tones) to High(Mc303Tones) do
+      if Mc303Tones[i].Bank = lBank then
+      begin
+        lItem := TMenuItem.Create(FToneMenu);
+        lItem.Caption := MenuText(Mc303Tones[i].Name);
+        lItem.Tag := Mc303ToneValue(Mc303Tones[i].Cc0, Mc303Tones[i].Pc);
+        lItem.OnClick := @ToneMenuClick;
+        lParent.Add(lItem);
+      end;
+  end;
+  lParent := TMenuItem.Create(FToneMenu);
+  lParent.Caption := 'Rhythm sets (for a rhythm part)';
+  FToneMenu.Items.Add(lParent);
+  for i := Low(Mc303RhythmSets) to High(Mc303RhythmSets) do
+  begin
+    lItem := TMenuItem.Create(FToneMenu);
+    lItem.Caption := MenuText(Mc303RhythmSets[i].Name);
+    lItem.Tag := cRhythmTag + Mc303RhythmSets[i].Pc;
+    lItem.OnClick := @ToneMenuClick;
+    lParent.Add(lItem);
+  end;
+end;
+
+procedure TMc303Frame.BoxClick(Sender: TObject);
+begin
+  FToneMenuIndex := (Sender as TPanel).Tag;
+  FToneMenu.PopUp(Mouse.CursorPos.X, Mouse.CursorPos.Y);
+end;
+
+procedure TMc303Frame.ToneMenuClick(Sender: TObject);
+var
+  lTag, lPart, lValue: Integer;
+begin
+  lTag := (Sender as TMenuItem).Tag;
+  lPart := FBind[FToneMenuIndex].Part;
+  if lTag >= cRhythmTag then
+    // een ritmeset kiest alleen het programmanummer; het bankgetal blijft zoals het was
+    lValue := Mc303ToneValue(Mc303ToneCc0(CachedValue(mpToneNumber, lPart)), lTag - cRhythmTag)
+  else
+    lValue := lTag;
+  SelectTone(lPart, lValue);
 end;
 
 { ---- mixer setup 2 ---- }

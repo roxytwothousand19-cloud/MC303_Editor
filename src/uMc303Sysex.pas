@@ -47,7 +47,7 @@ type
     mpChorusMacro, mpChorusPreLpf, mpChorusLevel, mpChorusFeedback, mpChorusDelay,
     mpChorusRate, mpChorusDepth, mpChorusSendToReverb,
     // part
-    mpRxChannel, mpRxNoteMessage,
+    mpToneNumber, mpRxChannel, mpRxNoteMessage,
     mpPartLevel, mpPartPan, mpChorusSend, mpReverbSend,
     mpToneVibratoRate, mpToneVibratoDepth, mpToneCutoff, mpToneResonance,
     mpToneAttack, mpToneDecay, mpToneRelease, mpToneVibratoDelay,
@@ -111,6 +111,8 @@ const
     (Name: 'Chorus Depth';          Scope: msSystem; Third: 1; Offset: $3E; Min: 0;  Max: 127; Default: 19),
     (Name: 'Chorus Send To Reverb'; Scope: msSystem; Third: 1; Offset: $3F; Min: 0;  Max: 127; Default: 0),
 
+    // 2 bytes [CC#00, PC - 1]; als een getal CC#00 * 128 + (PC - 1), zie uMc303Tones
+    (Name: 'Tone Number';           Scope: msPart; Third: 1; Offset: $00; Min: 0;  Max: 16383; Default: 8192),
     (Name: 'Rx. Channel';           Scope: msPart; Third: 1; Offset: $02; Min: 0;  Max: 16;  Default: 0),   // 16 = OFF
     (Name: 'Rx. Note Message';      Scope: msPart; Third: 1; Offset: $08; Min: 0;  Max: 1;   Default: 1),
     (Name: 'Part Level';            Scope: msPart; Third: 1; Offset: $19; Min: 0;  Max: 127; Default: 100),
@@ -188,15 +190,16 @@ function Mc303FindParam(AAddress: Integer; out AId: TMc303ParamId; out APart: In
   Mc303Addr(AFirst, part) met deze grootte); het antwoord bevat dan alle bytes ertussen. }
 function Mc303RangeSize(AFirst, ALast: TMc303ParamId): Integer;
 
-{ Het aantal databytes van een parameter: 1, behalve de fijne pitch-offset (mpPitchOffsetFine),
-  die als twee halve bytes (nibbles) wordt verstuurd: waarde = hoge nibble * 16 + lage nibble. }
+{ Het aantal databytes van een parameter: 1, behalve de fijne pitch-offset (mpPitchOffsetFine, twee
+  halve bytes) en het Tone Number (mpToneNumber): die zijn twee bytes. }
 function Mc303ParamSize(AId: TMc303ParamId): Integer;
 
-{ De databytes voor AValue: een byte, of voor een nibble-parameter twee (hoog, laag). }
+{ De databytes voor AValue: een byte, of twee: de fijne pitch-offset als nibbles (hoog, laag) en het
+  Tone Number als [CC#00, PC - 1] (waarde = CC#00 * 128 + PC - 1). }
 function Mc303ParamBytes(AId: TMc303ParamId; AValue: Integer): TBytes;
 
-{ Leest de waarde van AId uit AData vanaf AIndex (een byte, of twee nibbles). False als er te weinig
-  bytes zijn. }
+{ Leest de waarde van AId uit AData vanaf AIndex (een byte, of twee bytes zoals hierboven). False
+  als er te weinig bytes zijn. }
 function Mc303ReadValue(AId: TMc303ParamId; const AData: TBytes; AIndex: Integer;
   out AValue: Integer): Boolean;
 
@@ -247,7 +250,7 @@ end;
 
 function Mc303ParamSize(AId: TMc303ParamId): Integer;
 begin
-  if AId = mpPitchOffsetFine then
+  if AId in [mpPitchOffsetFine, mpToneNumber] then
     Result := 2
   else
     Result := 1;
@@ -257,13 +260,22 @@ function Mc303ParamBytes(AId: TMc303ParamId; AValue: Integer): TBytes;
 begin
   Result := nil;
   SetLength(Result, Mc303ParamSize(AId));
-  if Length(Result) = 2 then
-  begin
-    Result[0] := (AValue shr 4) and $0F;
-    Result[1] := AValue and $0F;
-  end
+  case AId of
+    mpPitchOffsetFine:
+      begin
+        // twee nibbles: hoog * 16 + laag
+        Result[0] := (AValue shr 4) and $0F;
+        Result[1] := AValue and $0F;
+      end;
+    mpToneNumber:
+      begin
+        // [CC#00, PC - 1]: de waarde is CC#00 * 128 + (PC - 1)
+        Result[0] := (AValue shr 7) and $7F;
+        Result[1] := AValue and $7F;
+      end;
   else
     Result[0] := AValue and $7F;
+  end;
 end;
 
 function Mc303ReadValue(AId: TMc303ParamId; const AData: TBytes; AIndex: Integer;
@@ -272,10 +284,14 @@ begin
   AValue := 0;
   Result := False;
   if (AIndex < 0) or (AIndex + Mc303ParamSize(AId) > Length(AData)) then Exit;
-  if Mc303ParamSize(AId) = 2 then
-    AValue := ((AData[AIndex] and $0F) shl 4) or (AData[AIndex + 1] and $0F)
+  case AId of
+    mpPitchOffsetFine:
+      AValue := ((AData[AIndex] and $0F) shl 4) or (AData[AIndex + 1] and $0F);
+    mpToneNumber:
+      AValue := ((AData[AIndex] and $7F) shl 7) or (AData[AIndex + 1] and $7F);
   else
     AValue := AData[AIndex];
+  end;
   Result := True;
 end;
 

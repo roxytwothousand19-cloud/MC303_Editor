@@ -58,12 +58,14 @@ The knob at the top right chooses the page. Built so far:
 
 - **sys-effects**: delay/reverb and flanger/chorus (system parameters, which do not depend on the
   unit's mode).
-- **mixer setup 1**: for each of the 16 parts the on/off switch (Rx. note message), level, pan, TVF
-  cutoff and resonance, envelope attack, decay and release, vibrato rate, depth and delay, and the
-  sends to chorus and reverb. The display at the top shows the value of the last changed parameter.
-  The parts are numbered 1-16 as the MIDI channels of sound module mode. The instrument names are
-  not in yet. On connecting, each part is read with three messages (the switch, the range from level
-  to reverb send, and the tone modify range) instead of thirteen.
+- **mixer setup 1**: for each of the 16 parts the on/off switch (Rx. note message), the instrument,
+  level, pan, TVF cutoff and resonance, envelope attack, decay and release, vibrato rate, depth and
+  delay, and the sends to chorus and reverb. The display at the top shows the value of the last
+  changed parameter. The parts are numbered 1-16 as the MIDI channels of sound module mode. The
+  instrument is the name of the tone (or of the rhythm set for a rhythm part) in a light blue box;
+  click it for a menu with a submenu per bank (448 tones and the 12 rhythm sets, see
+  `docs\tone-list.md`). On connecting, each part is read with four messages (the tone number, the
+  switch, the range from level to reverb send, and the tone modify range) instead of fifteen.
 - **mixer setup 2**: for each of the 16 parts the velocity sense (depth, offset), the key range (low,
   high), the controller numbers CC1 and CC2 (0-95), the pitch (key shift and the fine offset), whether
   the part is used for a rhythm set (off, map 1, map 2), the assign mode (single, limited-multi,
@@ -126,6 +128,7 @@ fpc -Fu..\src -Fu..\..\shared -FE..\.build -FU..\.build TestMc303Sysex.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestKnobModel.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestSegModel.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestEnvelope.pas
+fpc -Fu..\src -FE..\.build -FU..\.build TestMc303Tones.pas
 fpc -Fu..\..\shared\rtmidi\rtmidi-dll -FE..\.build -FU..\.build ListMidiPorts.pas
 ```
 
@@ -134,6 +137,8 @@ fpc -Fu..\..\shared\rtmidi\rtmidi-dll -FE..\.build -FU..\.build ListMidiPorts.pa
 - `TestKnobModel` checks the calculations behind the knob.
 - `TestSegModel` checks the segments per character and how numbers are put in digits.
 - `TestEnvelope` checks the shape calculation of the envelope drawing.
+- `TestMc303Tones` checks the tone list (the number of tones per bank, unique and consecutive
+  numbers, and the tones named in the Roland notes).
 - `ListMidiPorts` lists the MIDI ports through the shared RtMidi.
 
 `KnobSheet` draws a row of knobs and LED displays and saves it as a PNG, to check the looks without

@@ -256,6 +256,7 @@ begin
       FChannel.RequestData(Mc303Addr(lId), 1);
   for lPart := 1 to MC303_PARTS do
   begin
+    FChannel.RequestData(Mc303Addr(mpToneNumber, lPart), Mc303ParamSize(mpToneNumber));
     FChannel.RequestData(Mc303Addr(mpRxNoteMessage, lPart), 1);
     FChannel.RequestData(Mc303Addr(mpPartLevel, lPart), Mc303RangeSize(mpPartLevel, mpReverbSend));
     FChannel.RequestData(Mc303Addr(mpToneVibratoRate, lPart),

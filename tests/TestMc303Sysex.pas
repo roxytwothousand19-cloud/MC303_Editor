@@ -140,6 +140,62 @@ begin
   Check('systeem en part door elkaar', 'True', BoolToStr(lRaised, True));
 end;
 
+{ De controller-instellingen (mod, bend, CAf, PAf, CC1, CC2 met elk 11 waarden) volgens het patroon
+  in de MIDI Implementation. }
+procedure TestControllers;
+var
+  lSource: TMc303Source;
+  lCtl: TMc303Ctl;
+  lId: TMc303ParamId;
+  lOk: Boolean;
+begin
+  Check('MOD pitch deel 1', IntToHex(RolandAddr([$00, $40, $28, $00]), 8),
+    IntToHex(Mc303Addr(mpModPitch, 1), 8));
+  Check('BEND cutoff deel 3', IntToHex(RolandAddr([$00, $40, $2B, $11]), 8),
+    IntToHex(Mc303Addr(mpBendCutoff, 3), 8));
+  Check('CAf LFO1 rate deel 2', IntToHex(RolandAddr([$00, $40, $2A, $23]), 8),
+    IntToHex(Mc303Addr(mpCafLfo1Rate, 2), 8));
+  Check('PAf LFO2 TVA deel 10', IntToHex(RolandAddr([$00, $40, $29, $3A]), 8),
+    IntToHex(Mc303Addr(mpPafLfo2Tva, 10), 8));
+  Check('CC1 pitch deel 16', IntToHex(RolandAddr([$00, $40, $27, $40]), 8),
+    IntToHex(Mc303Addr(mpCc1Pitch, 16), 8));
+  Check('CC2 LFO2 TVA deel 8', IntToHex(RolandAddr([$00, $40, $20, $5A]), 8),
+    IntToHex(Mc303Addr(mpCc2Lfo2Tva, 8), 8));
+
+  Check('Mc303CtlParam', 'True', BoolToStr(
+    (Mc303CtlParam(srcMod, ctlPitch) = mpModPitch) and
+    (Mc303CtlParam(srcCaf, ctlLfo1Tva) = mpCafLfo1Tva) and
+    (Mc303CtlParam(srcCc2, ctlLfo2Tva) = mpCc2Lfo2Tva), True));
+  Check('naam', 'BEND Pitch Control', Mc303Params[mpBendPitch].Name);
+  Check('reeks van een bron', '11', IntToStr(Mc303RangeSize(mpBendPitch, mpBendLfo2Tva)));
+
+  { bend heeft een eigen pitchbereik: 0..+24 semitonen, standaard +2 }
+  Check('BEND pitch bereik', '64..88 42', Format('%d..%d %s', [Mc303Params[mpBendPitch].Min,
+    Mc303Params[mpBendPitch].Max, IntToHex(Mc303Params[mpBendPitch].Default, 2)]));
+  Check('MOD pitch bereik', '40..88 40', Format('%d..%d %s', [Mc303Params[mpModPitch].Min,
+    Mc303Params[mpModPitch].Max, IntToHex(Mc303Params[mpModPitch].Default, 2)]));
+  Check('MOD LFO1 pitch depth standaard', '0A', IntToHex(Mc303Params[mpModLfo1Pitch].Default, 2));
+  Check('CC1 LFO1 pitch depth standaard', '00', IntToHex(Mc303Params[mpCc1Lfo1Pitch].Default, 2));
+  Check('LFO2 rate standaard', '40', IntToHex(Mc303Params[mpPafLfo2Rate].Default, 2));
+
+  { elke bron: offsets 0..A, 10..1A, ... in volgorde, alle in groep 2 }
+  lOk := True;
+  for lSource := Low(TMc303Source) to High(TMc303Source) do
+    for lCtl := Low(TMc303Ctl) to High(TMc303Ctl) do
+    begin
+      lId := Mc303CtlParam(lSource, lCtl);
+      if (Mc303Params[lId].Offset <> Ord(lSource) * 16 + Ord(lCtl)) or
+         (Mc303Params[lId].Third <> 2) or (Mc303Params[lId].Scope <> msPart) then
+        lOk := False;
+    end;
+  Check('offsets volgen het patroon', 'True', BoolToStr(lOk, True));
+
+  { een controller-instelling gaat als DT1 de deur uit, binnen zijn bereik }
+  Check('bend pitch +3 semitonen op deel 1', 'F0 41 10 00 03 12 00 40 28 10 43 45 F7',
+    Hex(Mc303SetParam($10, mpBendPitch, 1, $43)));
+  CheckSetRaises('bend pitch onder 0', mpBendPitch, 1, $3F);
+end;
+
 var
   p: Integer;
   lExp: string;
@@ -189,6 +245,7 @@ begin
 
   TestFindParam;
   TestRange;
+  TestControllers;
 
   WriteLn(gChecks - gFails, ' van ', gChecks, ' controles goed');
   if gFails > 0 then Halt(1);

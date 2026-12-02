@@ -64,6 +64,16 @@ The knob at the top right chooses the page. Built so far:
   The parts are numbered 1-16 as the MIDI channels of sound module mode. The instrument names are
   not in yet. On connecting, each part is read with three messages (the switch, the range from level
   to reverb send, and the tone modify range) instead of thirteen.
+- **LFO/ADSR**: two parts at a time (the knob at the top left of the page picks 1-2, 3-4, ... 15-16).
+  Per part the LFO wave form, a controller source (mod, bend, CAf, PAf, CC1 or CC2) with its pitch,
+  TVF cutoff and amplitude and two LFOs (rate, pitch depth, TVF depth, TVA depth), and attack, decay
+  and release with a drawing of the envelope. The knobs switch to the chosen source and part; the
+  values of that source are asked from the MC-303 when you pick it. Attack, decay and release are
+  the same parameters as on the mixer page, so a change shows on both. Bend has its own pitch range
+  (0 to +24 semitones), the others -24 to +24. There is no sustain: the MC-303 does not have one
+  (see `docs\screens-check.md`), so the drawing is only a sketch with a fixed plateau, to show
+  whether the sound gets faster or slower. The displays show the raw values (0-127), not yet cent,
+  Hz or percent: that conversion has to be measured on the unit first.
 
 The other pages follow, see `docs\screens-check.md` for what has to be different from the old
 program. The part parameters rely on the part blocks that still have to be confirmed on a real
@@ -106,12 +116,15 @@ mkdir ..\.build
 fpc -Fu..\src -Fu..\..\shared -FE..\.build -FU..\.build TestMc303Sysex.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestKnobModel.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestSegModel.pas
+fpc -Fu..\src -FE..\.build -FU..\.build TestEnvelope.pas
 fpc -Fu..\..\shared\rtmidi\rtmidi-dll -FE..\.build -FU..\.build ListMidiPorts.pas
 ```
 
-- `TestMc303Sysex` checks the MC-303 SysEx messages against the examples in the Roland documentation.
+- `TestMc303Sysex` checks the MC-303 SysEx messages against the examples in the Roland documentation,
+  and the addresses, ranges and defaults of all parameters (including the 66 controller settings).
 - `TestKnobModel` checks the calculations behind the knob.
 - `TestSegModel` checks the segments per character and how numbers are put in digits.
+- `TestEnvelope` checks the shape calculation of the envelope drawing.
 - `ListMidiPorts` lists the MIDI ports through the shared RtMidi.
 
 `KnobSheet` draws a row of knobs and LED displays and saves it as a PNG, to check the looks without

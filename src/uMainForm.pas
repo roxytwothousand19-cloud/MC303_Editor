@@ -32,6 +32,7 @@ type
     procedure ConnectClick(Sender: TObject);
     procedure TimerTick(Sender: TObject);
     procedure ParamChange(Sender: TObject; AId: TMc303ParamId; APart, AValue: Integer);
+    procedure NeedData(Sender: TObject; AFirst, ALast: TMc303ParamId; APart: Integer);
     procedure ChannelDt1(Sender: TObject; AAddress: Integer; const AData: TBytes);
     procedure ChannelMidi(Sender: TObject; AOutgoing: Boolean; const ABytes: TBytes);
     procedure RequestAll;
@@ -86,6 +87,7 @@ begin
   FChannel.OnMidi := @ChannelMidi;
   BuildControls;
   Editor.OnParamChange := @ParamChange;
+  Editor.OnNeedData := @NeedData;
   FillPorts;
   FTimer := TTimer.Create(Self);
   FTimer.Interval := 10;
@@ -234,6 +236,7 @@ begin
       FChannel.ResetAnswer;
       FChannel.RequestIdentity;
       RequestAll;
+      Editor.RequestVisible;
     end;
   end;
   UpdateStatus;
@@ -264,6 +267,13 @@ procedure TMainForm.ParamChange(Sender: TObject; AId: TMc303ParamId; APart, AVal
 begin
   if not FChannel.Connected then Exit;
   FChannel.SendData(Mc303Addr(AId, APart), [AValue]);
+end;
+
+{ Het frame wil de parameters AFirst..ALast van deel APart weten: een opvraging voor de hele reeks. }
+procedure TMainForm.NeedData(Sender: TObject; AFirst, ALast: TMc303ParamId; APart: Integer);
+begin
+  if not FChannel.Connected then Exit;
+  FChannel.RequestData(Mc303Addr(AFirst, APart), Mc303RangeSize(AFirst, ALast));
 end;
 
 { Een DT1 kan meerdere naast elkaar liggende bytes bevatten (het antwoord op een reeks): elke

@@ -14,6 +14,10 @@ unit uMc303Sysex;
                          (offset 00..5A, de controller-instellingen). Het blok hangt af van het
                          partnummer, zie Mc303PartBlock.
 
+  De controller-instellingen (groep 2) zijn zes bronnen (mod, bend, CAf, PAf, CC1, CC2) met elk 11
+  waarden die op een vast patroon liggen: bron * 16 + waarde. Die staan niet een voor een in de
+  tabel maar worden bij het starten opgebouwd, zie Mc303CtlParam.
+
   Nog niet opgenomen: de rest van de partparameters, de drum-setup (00 41 ..) en de bulk dump. }
 
 interface
@@ -47,7 +51,25 @@ type
     mpPartLevel, mpPartPan, mpChorusSend, mpReverbSend,
     mpToneVibratoRate, mpToneVibratoDepth, mpToneCutoff, mpToneResonance,
     mpToneAttack, mpToneDecay, mpToneRelease, mpToneVibratoDelay,
-    mpLfoWaveform);
+    mpLfoWaveform,
+    // de controller-instellingen per bron, elk 11 waarden in de volgorde van TMc303Ctl
+    mpModPitch, mpModCutoff, mpModAmp, mpModLfo1Rate, mpModLfo1Pitch, mpModLfo1Tvf, mpModLfo1Tva,
+    mpModLfo2Rate, mpModLfo2Pitch, mpModLfo2Tvf, mpModLfo2Tva,
+    mpBendPitch, mpBendCutoff, mpBendAmp, mpBendLfo1Rate, mpBendLfo1Pitch, mpBendLfo1Tvf,
+    mpBendLfo1Tva, mpBendLfo2Rate, mpBendLfo2Pitch, mpBendLfo2Tvf, mpBendLfo2Tva,
+    mpCafPitch, mpCafCutoff, mpCafAmp, mpCafLfo1Rate, mpCafLfo1Pitch, mpCafLfo1Tvf, mpCafLfo1Tva,
+    mpCafLfo2Rate, mpCafLfo2Pitch, mpCafLfo2Tvf, mpCafLfo2Tva,
+    mpPafPitch, mpPafCutoff, mpPafAmp, mpPafLfo1Rate, mpPafLfo1Pitch, mpPafLfo1Tvf, mpPafLfo1Tva,
+    mpPafLfo2Rate, mpPafLfo2Pitch, mpPafLfo2Tvf, mpPafLfo2Tva,
+    mpCc1Pitch, mpCc1Cutoff, mpCc1Amp, mpCc1Lfo1Rate, mpCc1Lfo1Pitch, mpCc1Lfo1Tvf, mpCc1Lfo1Tva,
+    mpCc1Lfo2Rate, mpCc1Lfo2Pitch, mpCc1Lfo2Tvf, mpCc1Lfo2Tva,
+    mpCc2Pitch, mpCc2Cutoff, mpCc2Amp, mpCc2Lfo1Rate, mpCc2Lfo1Pitch, mpCc2Lfo1Tvf, mpCc2Lfo1Tva,
+    mpCc2Lfo2Rate, mpCc2Lfo2Pitch, mpCc2Lfo2Tvf, mpCc2Lfo2Tva);
+
+  { De bronnen die een klank kunnen veranderen, en de 11 waarden per bron. }
+  TMc303Source = (srcMod, srcBend, srcCaf, srcPaf, srcCc1, srcCc2);
+  TMc303Ctl = (ctlPitch, ctlCutoff, ctlAmp, ctlLfo1Rate, ctlLfo1Pitch, ctlLfo1Tvf, ctlLfo1Tva,
+    ctlLfo2Rate, ctlLfo2Pitch, ctlLfo2Tvf, ctlLfo2Tva);
 
   TMc303Param = record
     Name: string;
@@ -59,7 +81,9 @@ type
   end;
 
 const
-  Mc303Params: array[TMc303ParamId] of TMc303Param = (
+  { De parameters tot en met de LFO-golfvorm. Mc303Params (hieronder) is deze tabel plus de
+    controller-instellingen. }
+  cBaseParams: array[mpMasterVolume..mpLfoWaveform] of TMc303Param = (
     (Name: 'Master Volume';         Scope: msSystem; Third: 0; Offset: $04; Min: 0;  Max: 127; Default: 127),
     (Name: 'Master Key-Shift';      Scope: msSystem; Third: 0; Offset: $05; Min: $28; Max: $58; Default: $40),
     (Name: 'Master Pan';            Scope: msSystem; Third: 0; Offset: $06; Min: 1;  Max: 127; Default: $40),
@@ -97,6 +121,14 @@ const
     (Name: 'Tone Modify 8 (Vibrato Delay)'; Scope: msPart; Third: 1; Offset: $37; Min: $0E; Max: $72; Default: $40),
     (Name: 'LFO Wave Form';         Scope: msPart; Third: 1; Offset: $39; Min: 0;  Max: 5;   Default: 0)
   );
+
+var
+  { Alle parameters: de tabel hierboven en de controller-instellingen, opgebouwd bij het starten
+    van het programma. }
+  Mc303Params: array[TMc303ParamId] of TMc303Param;
+
+{ De parameter van een controller-instelling: bron en waarde (bijvoorbeeld mod en LFO1-rate). }
+function Mc303CtlParam(ASource: TMc303Source; ACtl: TMc303Ctl): TMc303ParamId;
 
 function Mc303Profile: TRolandProfile;
 
@@ -204,5 +236,69 @@ begin
       [Mc303Params[AFirst].Name, Mc303Params[ALast].Name]);
   Result := Mc303Params[ALast].Offset - Mc303Params[AFirst].Offset + 1;
 end;
+
+function Mc303CtlParam(ASource: TMc303Source; ACtl: TMc303Ctl): TMc303ParamId;
+begin
+  Result := TMc303ParamId(Ord(mpModPitch) + Ord(ASource) * (Ord(High(TMc303Ctl)) + 1) + Ord(ACtl));
+end;
+
+{ Zet Mc303Params in elkaar: de tabel plus de 6 x 11 controller-instellingen. Het patroon staat in
+  de MIDI Implementation (Part Parameters, "MOD ...", "BEND ...", "CAf ...", "PAf ...", "CC1 ..." en
+  "CC2 ..." op 2x 00..0A, 10..1A, 20..2A, 30..3A, 40..4A en 50..5A):
+    pitch          -24..+24 semitonen, data 28H..58H (40H = 0); bij BEND alleen 0..+24, data
+                   40H..58H, standaard 42H (+2);
+    cutoff, amplitude en de LFO-rates   data 00H..7FH, 40H = 0;
+    de LFO-dieptes data 00H..7FH, 0 = geen; alleen MOD LFO1 pitch depth is standaard 0AH. }
+procedure InitParams;
+const
+  cSourceName: array[TMc303Source] of string = ('MOD', 'BEND', 'CAf', 'PAf', 'CC1', 'CC2');
+  cCtlName: array[TMc303Ctl] of string = (
+    'Pitch Control', 'TVF Cutoff Control', 'Amplitude Control', 'LFO1 Rate Control',
+    'LFO1 Pitch Depth', 'LFO1 TVF Depth', 'LFO1 TVA Depth', 'LFO2 Rate Control',
+    'LFO2 Pitch Depth', 'LFO2 TVF Depth', 'LFO2 TVA Depth');
+var
+  lId: TMc303ParamId;
+  lSource: TMc303Source;
+  lCtl: TMc303Ctl;
+  lParam: TMc303Param;
+begin
+  for lId := Low(cBaseParams) to High(cBaseParams) do
+    Mc303Params[lId] := cBaseParams[lId];
+  for lSource := Low(TMc303Source) to High(TMc303Source) do
+    for lCtl := Low(TMc303Ctl) to High(TMc303Ctl) do
+    begin
+      lParam.Name := cSourceName[lSource] + ' ' + cCtlName[lCtl];
+      lParam.Scope := msPart;
+      lParam.Third := 2;
+      lParam.Offset := Ord(lSource) * 16 + Ord(lCtl);
+      lParam.Min := 0;
+      lParam.Max := 127;
+      lParam.Default := 0;
+      case lCtl of
+        ctlPitch:
+          if lSource = srcBend then
+          begin
+            lParam.Min := $40;
+            lParam.Max := $58;
+            lParam.Default := $42;
+          end
+          else
+          begin
+            lParam.Min := $28;
+            lParam.Max := $58;
+            lParam.Default := $40;
+          end;
+        ctlCutoff, ctlAmp, ctlLfo1Rate, ctlLfo2Rate:
+          lParam.Default := $40;
+        ctlLfo1Pitch:
+          if lSource = srcMod then
+            lParam.Default := $0A;
+      end;
+      Mc303Params[Mc303CtlParam(lSource, lCtl)] := lParam;
+    end;
+end;
+
+initialization
+  InitParams;
 
 end.

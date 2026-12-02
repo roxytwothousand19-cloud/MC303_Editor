@@ -266,7 +266,7 @@ end;
 procedure TMainForm.ParamChange(Sender: TObject; AId: TMc303ParamId; APart, AValue: Integer);
 begin
   if not FChannel.Connected then Exit;
-  FChannel.SendData(Mc303Addr(AId, APart), [AValue]);
+  FChannel.SendData(Mc303Addr(AId, APart), Mc303ParamBytes(AId, AValue));
 end;
 
 { Het frame wil de parameters AFirst..ALast van deel APart weten: een opvraging voor de hele reeks. }
@@ -281,11 +281,11 @@ end;
 procedure TMainForm.ChannelDt1(Sender: TObject; AAddress: Integer; const AData: TBytes);
 var
   lId: TMc303ParamId;
-  lPart, i: Integer;
+  lPart, lValue, i: Integer;
 begin
   for i := 0 to High(AData) do
-    if Mc303FindParam(AAddress + i, lId, lPart) then
-      Editor.SetParam(lId, lPart, AData[i]);
+    if Mc303FindParam(AAddress + i, lId, lPart) and Mc303ReadValue(lId, AData, i, lValue) then
+      Editor.SetParam(lId, lPart, lValue);
 end;
 
 procedure TMainForm.ChannelMidi(Sender: TObject; AOutgoing: Boolean; const ABytes: TBytes);

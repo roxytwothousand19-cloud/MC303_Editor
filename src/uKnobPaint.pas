@@ -21,14 +21,17 @@ type
 const
   KNOB_DIAL_TICKS = 21;
 
-{ AArea is het vierkant waarin de knop komt; het middelpunt en de straal volgen daaruit. }
+{ AArea is het vierkant waarin de knop komt; het middelpunt en de straal volgen daaruit. ATicks is
+  het aantal streepjes van een ronde knop (ksDial); 0 = vanzelf (21, bij een kleine knop 11). Een
+  knop met een paar vaste standen krijgt zo precies een streepje per stand. }
 procedure DrawKnob(ABmp: TBGRABitmap; const AArea: TRect; AAngleDeg: Double;
-  AStyle: TKnobStyle; AFocused: Boolean = False; AEnabled: Boolean = True);
+  AStyle: TKnobStyle; AFocused: Boolean = False; AEnabled: Boolean = True;
+  ATicks: Integer = 0);
 
 implementation
 
 procedure DrawKnob(ABmp: TBGRABitmap; const AArea: TRect; AAngleDeg: Double;
-  AStyle: TKnobStyle; AFocused: Boolean; AEnabled: Boolean);
+  AStyle: TKnobStyle; AFocused: Boolean; AEnabled: Boolean; ATicks: Integer);
 var
   lCx, lCy, lR: Single;
   lLine, lBody, lRed, lFocus: TBGRAPixel;
@@ -76,6 +79,7 @@ begin
         // dicht
         lTicks := KNOB_DIAL_TICKS;
         if lR < 14 then lTicks := 11;
+        if ATicks >= 2 then lTicks := ATicks;
         for i := 0 to lTicks - 1 do
           Radial(0.80, 0.99, KNOB_START_DEG + KNOB_SWEEP_DEG * i / (lTicks - 1),
             lLine, Max(1.0, lR / 14));

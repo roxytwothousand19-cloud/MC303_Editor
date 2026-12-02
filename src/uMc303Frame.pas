@@ -67,7 +67,7 @@ type
     FCache: array[TMc303ParamId, 0..MC303_PARTS] of Integer;
     FKnown: array[TMc303ParamId, 0..MC303_PARTS] of Boolean;
     FHeader: TPanel;
-    FPages: array[0..2] of TPanel;
+    FPages: array[0..3] of TPanel;
     FPageKnob: TKnob;
     FPairKnob: TKnob;
     FLfo: array[0..1] of TLfoPanel;
@@ -105,6 +105,7 @@ type
     procedure BuildReverbSection;
     procedure BuildChorusSection;
     procedure BuildMixerPage;
+    procedure BuildMixer2Page;
     procedure BuildLfoPage;
     procedure BuildLfoPanel(APanel, ATop: Integer);
   public
@@ -125,7 +126,8 @@ implementation
 
 const
   cPanelGrey = $A4A0A0;              // het grijs van het oude programma (BGR)
-  cPageLfo = 2;
+  cPageMixer2 = 2;
+  cPageLfo = 3;
 
 constructor TMc303Frame.Create(AOwner: TComponent);
 var
@@ -141,6 +143,7 @@ begin
   BuildHeader;
   BuildEffectsPage;
   BuildMixerPage;
+  BuildMixer2Page;
   BuildLfoPage;
   PageChange(nil);
 end;
@@ -386,10 +389,11 @@ begin
   FPageKnob.Parent := FHeader;
   FPageKnob.SetBounds(620, 2, 270, 80);
   FPageKnob.Style := ksSelector;
-  FPageKnob.SetRange(0, 2, 0);
+  FPageKnob.SetRange(0, 3, 0);
   FPageKnob.SetValueSilent(0);                 // SetRange houdt de oude waarde aan: begin vooraan
   FPageKnob.Labels.Add('sys-effects');
   FPageKnob.Labels.Add('mixer setup 1');
+  FPageKnob.Labels.Add('mixer setup 2');
   FPageKnob.Labels.Add('LFO/ADSR');
   FPageKnob.OnChange := @PageChange;
 end;
@@ -400,7 +404,7 @@ var
 begin
   for i := Low(FPages) to High(FPages) do
     FPages[i].Visible := (i = FPageKnob.Value);
-  if (Sender <> nil) and (FPageKnob.Value = cPageLfo) then
+  if Sender <> nil then
     RequestVisible;
 end;
 
@@ -410,7 +414,11 @@ var
 begin
   if FPageKnob.Value = cPageLfo then
     for i := 0 to High(FLfo) do
-      NeedPanel(i);
+      NeedPanel(i)
+  else if FPageKnob.Value = cPageMixer2 then
+    // alle part-instellingen van 1x 03 t/m 1x 23 in een opvraging per part
+    for i := 1 to MC303_PARTS do
+      NeedData(mpRxPitchBend, mpRxBankSelect, i);
 end;
 
 procedure TMc303Frame.BuildEffectsPage;
@@ -515,6 +523,91 @@ begin
     for i := 0 to cCols - 1 do
       CreateKnob(cColId[i], lPart, cColX[i], lY, cKnob, cKnob, ksDial, []);
   end;
+end;
+
+{ ---- mixer setup 2 ---- }
+
+procedure TMc303Frame.BuildMixer2Page;
+const
+  cRowTop = 40;
+  cRowHeight = 23;                   // 16 rijen en drie regels legenda moeten onder elkaar passen
+  cKnob = 22;
+  cCols = 10;
+  cColId: array[0..cCols - 1] of TMc303ParamId = (
+    mpVelocitySenseDepth, mpVelocitySenseOffset, mpKeyRangeLow, mpKeyRangeHigh, mpCc1Number,
+    mpCc2Number, mpPitchKeyShift, mpPitchOffsetFine, mpUseForRhythm, mpAssignMode);
+  cColX: array[0..cCols - 1] of Integer = (60, 96, 148, 184, 236, 272, 324, 360, 410, 462);
+  cColHead: array[0..cCols - 1] of string = (
+    'depth', 'offset', 'low', 'high', 'CC1', 'CC2', 'shift', 'fine', 'use', 'mode');
+  cGroups = 6;
+  cGroupFrom: array[0..cGroups - 1] of Integer = (0, 2, 4, 6, 8, 9);
+  cGroupTo: array[0..cGroups - 1] of Integer = (1, 3, 5, 7, 8, 9);
+  cGroupText: array[0..cGroups - 1] of string = (
+    'velocity sense', 'key range', 'controller no.', 'pitch', 'rhythm', 'assign');
+  cSwitches = 17;
+  cSwitchLeft = 500;
+  cSwitchStep = 22;
+  cSwitchId: array[0..cSwitches - 1] of TMc303ParamId = (
+    mpRxPitchBend, mpRxChPressure, mpRxProgramChange, mpRxControlChange, mpRxPolyPressure,
+    mpRxNoteMessage, mpRxRpn, mpRxNrpn, mpRxModulation, mpRxVolume, mpRxPanpot, mpRxExpression,
+    mpRxHold1, mpRxPortamento, mpRxSostenuto, mpRxSoft, mpMonoPoly);
+var
+  lPart, i, lY, lLeft, lRight, lWidth: Integer;
+  lKnob: TKnob;
+  lSwitch: TLedSwitch;
+begin
+  FPages[cPageMixer2] := NewPage;
+
+  AddLabel(0, 4, 42, 'part', True, taCenter);
+  for i := 0 to cGroups - 1 do
+  begin
+    lLeft := cColX[cGroupFrom[i]] - 6;
+    lRight := cColX[cGroupTo[i]] + cKnob + 6;
+    lWidth := lRight - lLeft;
+    if lWidth < Length(cGroupText[i]) * 7 + 8 then
+      lWidth := Length(cGroupText[i]) * 7 + 8;
+    AddLabel((lLeft + lRight) div 2 - lWidth div 2, 4, lWidth, cGroupText[i], True, taCenter);
+  end;
+  for i := 0 to cCols - 1 do
+    AddLabel(cColX[i] - 8, 20, cKnob + 16, cColHead[i], False, taCenter, 7);
+  AddLabel(cSwitchLeft, 4, cSwitches * cSwitchStep, 'switches (on / off)', True, taCenter);
+  for i := 0 to cSwitches - 1 do
+    AddLabel(cSwitchLeft + i * cSwitchStep - 3, 20, 22, Chr(Ord('A') + i), False, taCenter, 7);
+
+  for lPart := 1 to MC303_PARTS do
+  begin
+    lY := cRowTop + (lPart - 1) * cRowHeight;
+    AddLabel(10, lY + 3, 26, IntToStr(lPart), True, taRightJustify);
+    for i := 0 to cCols - 1 do
+    begin
+      lKnob := CreateKnob(cColId[i], lPart, cColX[i], lY, cKnob, cKnob, ksDial, []);
+      // rhythm use (off, map 1, map 2) and assign mode (single, limited-multi, full-multi) have
+      // three positions: one tick per position
+      if cColId[i] in [mpUseForRhythm, mpAssignMode] then
+        lKnob.TickCount := 3;
+    end;
+    for i := 0 to cSwitches - 1 do
+    begin
+      lSwitch := TLedSwitch.Create(Self);
+      lSwitch.Parent := FBuildParent;
+      lSwitch.SetBounds(cSwitchLeft + i * cSwitchStep - 1, lY + 6, 16, 11);
+      lSwitch.Hint := Mc303Params[cSwitchId[i]].Name;
+      lSwitch.SetCheckedSilent(CachedValue(cSwitchId[i], lPart) <> 0);
+      NewBinding(cSwitchId[i], lPart, nil, lSwitch, nil);
+      lSwitch.OnChange := @SwitchChange;
+    end;
+  end;
+
+  lY := cRowTop + MC303_PARTS * cRowHeight + 4;
+  AddLabel(60, lY, 820,
+    'A: pitch bend | B: CAf | C: program change | D: control change | E: PAf | F: note message | ' +
+    'G: RPN | H: NRPN | I: modulation', False, taLeftJustify, 8);
+  AddLabel(60, lY + 15, 820,
+    'J: volume | K: panpot | L: expression | M: hold 1 | N: portamento | O: sostenuto | P: soft | ' +
+    'Q: poly (on) or mono (off)', False, taLeftJustify, 8);
+  AddLabel(60, lY + 30, 820,
+    'rhythm use: off, map 1, map 2   |   assign mode: single, limited-multi, full-multi',
+    False, taLeftJustify, 8);
 end;
 
 { ---- de LFO/ADSR-pagina ---- }

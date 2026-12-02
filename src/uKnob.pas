@@ -33,6 +33,7 @@ type
     FStyle: TKnobStyle;
     FLabels: TStringList;
     FLabelColor: TColor;
+    FTickCount: Integer;
     FBmp: TBGRABitmap;
     FOnChange: TNotifyEvent;
     FDragging: Boolean;
@@ -43,6 +44,7 @@ type
     procedure SetLabels(AValue: TStrings);
     function GetLabels: TStrings;
     procedure SetLabelColor(AValue: TColor);
+    procedure SetTickCount(AValue: Integer);
     function GetMin: Integer;
     function GetMax: Integer;
     function GetDefaultValue: Integer;
@@ -77,6 +79,9 @@ type
     { De namen rond een keuzeknop, bij Min, Min+1, ... Meestal evenveel als er standen zijn. }
     property Labels: TStrings read GetLabels write SetLabels;
     property LabelColor: TColor read FLabelColor write SetLabelColor;
+    { Het aantal streepjes rond een ronde knop; 0 = vanzelf. Voor een knop met een paar vaste
+      standen: zet het op het aantal standen (bijvoorbeeld 3). }
+    property TickCount: Integer read FTickCount write SetTickCount;
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
     property Color;
     property Font;
@@ -176,6 +181,13 @@ end;
 function TKnob.GetLabels: TStrings;
 begin
   Result := FLabels;
+end;
+
+procedure TKnob.SetTickCount(AValue: Integer);
+begin
+  if FTickCount = AValue then Exit;
+  FTickCount := AValue;
+  Invalidate;
 end;
 
 procedure TKnob.SetLabelColor(AValue: TColor);
@@ -291,7 +303,7 @@ begin
   end;
   FBmp.Fill(ColorToBGRA(ColorToRGB(Color)));
   lArea := KnobArea;
-  DrawKnob(FBmp, lArea, KnobAngle(FModel, FValue), FStyle, Focused, Enabled);
+  DrawKnob(FBmp, lArea, KnobAngle(FModel, FValue), FStyle, Focused, Enabled, FTickCount);
   FBmp.Draw(Canvas, 0, 0, True);
   DrawLabels(lArea);
 end;

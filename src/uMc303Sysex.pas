@@ -51,6 +51,12 @@ type
     mpPartLevel, mpPartPan, mpChorusSend, mpReverbSend,
     mpToneVibratoRate, mpToneVibratoDepth, mpToneCutoff, mpToneResonance,
     mpToneAttack, mpToneDecay, mpToneRelease, mpToneVibratoDelay,
+    // de ontvangstschakelaars en de rest van de part-instellingen (adres 1x 03 t/m 1x 23)
+    mpRxPitchBend, mpRxChPressure, mpRxProgramChange, mpRxControlChange, mpRxPolyPressure,
+    mpRxRpn, mpRxNrpn, mpRxModulation, mpRxVolume, mpRxPanpot, mpRxExpression, mpRxHold1,
+    mpRxPortamento, mpRxSostenuto, mpRxSoft, mpMonoPoly, mpAssignMode, mpUseForRhythm,
+    mpPitchKeyShift, mpPitchOffsetFine, mpVelocitySenseDepth, mpVelocitySenseOffset,
+    mpKeyRangeLow, mpKeyRangeHigh, mpCc1Number, mpCc2Number, mpRxBankSelect,
     mpLfoWaveform,
     // de controller-instellingen per bron, elk 11 waarden in de volgorde van TMc303Ctl
     mpModPitch, mpModCutoff, mpModAmp, mpModLfo1Rate, mpModLfo1Pitch, mpModLfo1Tvf, mpModLfo1Tva,
@@ -119,6 +125,33 @@ const
     (Name: 'Tone Modify 6 (Decay)';         Scope: msPart; Third: 1; Offset: $35; Min: $0E; Max: $72; Default: $40),
     (Name: 'Tone Modify 7 (Release)';       Scope: msPart; Third: 1; Offset: $36; Min: $0E; Max: $72; Default: $40),
     (Name: 'Tone Modify 8 (Vibrato Delay)'; Scope: msPart; Third: 1; Offset: $37; Min: $0E; Max: $72; Default: $40),
+    (Name: 'Rx. Pitch Bend';        Scope: msPart; Third: 1; Offset: $03; Min: 0;  Max: 1;   Default: 1),
+    (Name: 'Rx. CH Pressure (CAf)'; Scope: msPart; Third: 1; Offset: $04; Min: 0;  Max: 1;   Default: 1),
+    (Name: 'Rx. Program Change';    Scope: msPart; Third: 1; Offset: $05; Min: 0;  Max: 1;   Default: 1),
+    (Name: 'Rx. Control Change';    Scope: msPart; Third: 1; Offset: $06; Min: 0;  Max: 1;   Default: 1),
+    (Name: 'Rx. Poly Pressure (PAf)'; Scope: msPart; Third: 1; Offset: $07; Min: 0; Max: 1;  Default: 1),
+    (Name: 'Rx. RPN';               Scope: msPart; Third: 1; Offset: $09; Min: 0;  Max: 1;   Default: 1),
+    (Name: 'Rx. NRPN';              Scope: msPart; Third: 1; Offset: $0A; Min: 0;  Max: 1;   Default: 1),
+    (Name: 'Rx. Modulation';        Scope: msPart; Third: 1; Offset: $0B; Min: 0;  Max: 1;   Default: 1),
+    (Name: 'Rx. Volume';            Scope: msPart; Third: 1; Offset: $0C; Min: 0;  Max: 1;   Default: 1),
+    (Name: 'Rx. Panpot';            Scope: msPart; Third: 1; Offset: $0D; Min: 0;  Max: 1;   Default: 1),
+    (Name: 'Rx. Expression';        Scope: msPart; Third: 1; Offset: $0E; Min: 0;  Max: 1;   Default: 1),
+    (Name: 'Rx. Hold 1';            Scope: msPart; Third: 1; Offset: $0F; Min: 0;  Max: 1;   Default: 1),
+    (Name: 'Rx. Portamento';        Scope: msPart; Third: 1; Offset: $10; Min: 0;  Max: 1;   Default: 1),
+    (Name: 'Rx. Sostenuto';         Scope: msPart; Third: 1; Offset: $11; Min: 0;  Max: 1;   Default: 1),
+    (Name: 'Rx. Soft';              Scope: msPart; Third: 1; Offset: $12; Min: 0;  Max: 1;   Default: 1),
+    (Name: 'Mono/Poly Mode';        Scope: msPart; Third: 1; Offset: $13; Min: 0;  Max: 1;   Default: 1),   // 0 = mono, 1 = poly
+    (Name: 'Assign Mode';           Scope: msPart; Third: 1; Offset: $14; Min: 0;  Max: 2;   Default: 0),   // single, limited-multi, full-multi
+    (Name: 'Use For Rhythm Part';   Scope: msPart; Third: 1; Offset: $15; Min: 0;  Max: 2;   Default: 0),   // off, map 1, map 2
+    (Name: 'Pitch Key Shift';       Scope: msPart; Third: 1; Offset: $16; Min: $28; Max: $58; Default: $40),
+    (Name: 'Pitch Offset Fine';     Scope: msPart; Third: 1; Offset: $17; Min: $08; Max: $F8; Default: $80), // 2 bytes (nibbles)
+    (Name: 'Velocity Sense Depth';  Scope: msPart; Third: 1; Offset: $1A; Min: 0;  Max: 127; Default: 64),
+    (Name: 'Velocity Sense Offset'; Scope: msPart; Third: 1; Offset: $1B; Min: 0;  Max: 127; Default: 64),
+    (Name: 'Key Range Low';         Scope: msPart; Third: 1; Offset: $1D; Min: 0;  Max: 127; Default: 0),
+    (Name: 'Key Range High';        Scope: msPart; Third: 1; Offset: $1E; Min: 0;  Max: 127; Default: 127),
+    (Name: 'CC1 Controller Number'; Scope: msPart; Third: 1; Offset: $1F; Min: 0;  Max: 95;  Default: 16),
+    (Name: 'CC2 Controller Number'; Scope: msPart; Third: 1; Offset: $20; Min: 0;  Max: 95;  Default: 17),
+    (Name: 'Rx. Bank Select';       Scope: msPart; Third: 1; Offset: $23; Min: 0;  Max: 1;   Default: 1),
     (Name: 'LFO Wave Form';         Scope: msPart; Third: 1; Offset: $39; Min: 0;  Max: 5;   Default: 0)
   );
 
@@ -154,6 +187,18 @@ function Mc303FindParam(AAddress: Integer; out AId: TMc303ParamId; out APart: In
   Daarmee vraag je meerdere naast elkaar liggende parameters in een keer op (een RQ1 vanaf
   Mc303Addr(AFirst, part) met deze grootte); het antwoord bevat dan alle bytes ertussen. }
 function Mc303RangeSize(AFirst, ALast: TMc303ParamId): Integer;
+
+{ Het aantal databytes van een parameter: 1, behalve de fijne pitch-offset (mpPitchOffsetFine),
+  die als twee halve bytes (nibbles) wordt verstuurd: waarde = hoge nibble * 16 + lage nibble. }
+function Mc303ParamSize(AId: TMc303ParamId): Integer;
+
+{ De databytes voor AValue: een byte, of voor een nibble-parameter twee (hoog, laag). }
+function Mc303ParamBytes(AId: TMc303ParamId; AValue: Integer): TBytes;
+
+{ Leest de waarde van AId uit AData vanaf AIndex (een byte, of twee nibbles). False als er te weinig
+  bytes zijn. }
+function Mc303ReadValue(AId: TMc303ParamId; const AData: TBytes; AIndex: Integer;
+  out AValue: Integer): Boolean;
 
 implementation
 
@@ -192,12 +237,46 @@ begin
   with Mc303Params[AId] do
     if (AValue < Min) or (AValue > Max) then
       raise ERolandSysEx.CreateFmt('%s: waarde %d valt buiten %d..%d', [Name, AValue, Min, Max]);
-  Result := BuildDT1(Mc303Profile, ADeviceId, Mc303Addr(AId, APart), [AValue]);
+  Result := BuildDT1(Mc303Profile, ADeviceId, Mc303Addr(AId, APart), Mc303ParamBytes(AId, AValue));
 end;
 
 function Mc303RequestParam(ADeviceId: Byte; AId: TMc303ParamId; APart: Integer): TBytes;
 begin
-  Result := BuildRQ1(Mc303Profile, ADeviceId, Mc303Addr(AId, APart), 1);
+  Result := BuildRQ1(Mc303Profile, ADeviceId, Mc303Addr(AId, APart), Mc303ParamSize(AId));
+end;
+
+function Mc303ParamSize(AId: TMc303ParamId): Integer;
+begin
+  if AId = mpPitchOffsetFine then
+    Result := 2
+  else
+    Result := 1;
+end;
+
+function Mc303ParamBytes(AId: TMc303ParamId; AValue: Integer): TBytes;
+begin
+  Result := nil;
+  SetLength(Result, Mc303ParamSize(AId));
+  if Length(Result) = 2 then
+  begin
+    Result[0] := (AValue shr 4) and $0F;
+    Result[1] := AValue and $0F;
+  end
+  else
+    Result[0] := AValue and $7F;
+end;
+
+function Mc303ReadValue(AId: TMc303ParamId; const AData: TBytes; AIndex: Integer;
+  out AValue: Integer): Boolean;
+begin
+  AValue := 0;
+  Result := False;
+  if (AIndex < 0) or (AIndex + Mc303ParamSize(AId) > Length(AData)) then Exit;
+  if Mc303ParamSize(AId) = 2 then
+    AValue := ((AData[AIndex] and $0F) shl 4) or (AData[AIndex + 1] and $0F)
+  else
+    AValue := AData[AIndex];
+  Result := True;
 end;
 
 function Mc303FindParam(AAddress: Integer; out AId: TMc303ParamId; out APart: Integer): Boolean;

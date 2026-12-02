@@ -64,6 +64,15 @@ The knob at the top right chooses the page. Built so far:
   The parts are numbered 1-16 as the MIDI channels of sound module mode. The instrument names are
   not in yet. On connecting, each part is read with three messages (the switch, the range from level
   to reverb send, and the tone modify range) instead of thirteen.
+- **mixer setup 2**: for each of the 16 parts the velocity sense (depth, offset), the key range (low,
+  high), the controller numbers CC1 and CC2 (0-95), the pitch (key shift and the fine offset), whether
+  the part is used for a rhythm set (off, map 1, map 2), the assign mode (single, limited-multi,
+  full-multi) and 17 on/off switches (A-Q): pitch bend, CAf, program change, control change, PAf,
+  note message, RPN, NRPN, modulation, volume, panpot, expression, hold 1, portamento, sostenuto,
+  soft, and poly (on) or mono (off). When you open the page each part is read with one message of 33
+  bytes. The fine pitch offset is sent as two nibbles (half bytes) as the MC-303 wants: value =
+  high nibble * 16 + low nibble, so 80H (`08 00`) is 0 Hz. The note range is shown as MIDI note
+  numbers.
 - **LFO/ADSR**: two parts at a time (the knob at the top left of the page picks 1-2, 3-4, ... 15-16).
   Per part the LFO wave form, a controller source (mod, bend, CAf, PAf, CC1 or CC2) with its pitch,
   TVF cutoff and amplitude and two LFOs (rate, pitch depth, TVF depth, TVA depth), and attack, decay
@@ -75,8 +84,8 @@ The knob at the top right chooses the page. Built so far:
   whether the sound gets faster or slower. The displays show the raw values (0-127), not yet cent,
   Hz or percent: that conversion has to be measured on the unit first.
 
-The other pages follow, see `docs\screens-check.md` for what has to be different from the old
-program. The part parameters rely on the part blocks that still have to be confirmed on a real
+The MIDI devices page will follow (for now the ports are chosen in the bar at the top), see
+`docs\screens-check.md` for what has to be different from the old program. The part parameters rely on the part blocks that still have to be confirmed on a real
 MC-303 (see the same document).
 
 The SysEx and the connection come from the shared repository (`uRolandSysEx`, `uRolandChannel`); the

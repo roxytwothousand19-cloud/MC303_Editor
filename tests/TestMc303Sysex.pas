@@ -196,6 +196,77 @@ begin
   CheckSetRaises('bend pitch onder 0', mpBendPitch, 1, $3F);
 end;
 
+function B(const AValues: array of Byte): TBytes;
+var
+  i: Integer;
+begin
+  Result := nil;
+  SetLength(Result, Length(AValues));
+  for i := 0 to High(AValues) do
+    Result[i] := AValues[i];
+end;
+
+{ De part-instellingen van mixer setup 2: ontvangstschakelaars, mono/poly, assign mode, pitch,
+  velocity sense, key range en controllernummers, en de fijne pitch-offset die als twee nibbles
+  (halve bytes) wordt verstuurd. }
+procedure TestMixer2;
+var
+  lValue: Integer;
+  lData: TBytes;
+  lId: TMc303ParamId;
+  lOk: Boolean;
+begin
+  Check('Rx. pitch bend deel 1', IntToHex(RolandAddr([$00, $40, $18, $03]), 8),
+    IntToHex(Mc303Addr(mpRxPitchBend, 1), 8));
+  Check('Rx. bank select deel 16', IntToHex(RolandAddr([$00, $40, $17, $23]), 8),
+    IntToHex(Mc303Addr(mpRxBankSelect, 16), 8));
+  Check('reeks Rx. schakelaars t/m bank select', '33',
+    IntToStr(Mc303RangeSize(mpRxPitchBend, mpRxBankSelect)));
+
+  { de fijne pitch-offset: twee nibbles, waarde = hoog * 16 + laag; standaard 80H = 08 00 }
+  Check('fijne offset is twee bytes', '2', IntToStr(Mc303ParamSize(mpPitchOffsetFine)));
+  Check('andere parameter is een byte', '1', IntToStr(Mc303ParamSize(mpPartLevel)));
+  Check('fijne offset 80H', 'F0 41 10 00 03 12 00 40 18 17 08 00 09 F7',
+    Hex(Mc303SetParam($10, mpPitchOffsetFine, 1, $80)));
+  Check('fijne offset 08H (-12 Hz)', '00 08', Hex(Mc303ParamBytes(mpPitchOffsetFine, $08)));
+  Check('fijne offset F8H (+12 Hz)', '0F 08', Hex(Mc303ParamBytes(mpPitchOffsetFine, $F8)));
+  Check('opvragen fijne offset', 'F0 41 10 00 03 11 00 40 18 17 00 00 00 02 0F F7',
+    Hex(Mc303RequestParam($10, mpPitchOffsetFine, 1)));
+
+  Check('lezen 08 00', '128', IntToStr(Ord(Mc303ReadValue(mpPitchOffsetFine, B([$08, $00]), 0, lValue)) * lValue));
+  Check('lezen 0F 08', '248', IntToStr(Ord(Mc303ReadValue(mpPitchOffsetFine, B([$0F, $08]), 0, lValue)) * lValue));
+  Check('lezen op een plek in een reeks', '99',
+    IntToStr(Ord(Mc303ReadValue(mpPartLevel, B([1, 2, 99]), 2, lValue)) * lValue));
+  Check('te weinig bytes voor twee nibbles', 'False',
+    BoolToStr(Mc303ReadValue(mpPitchOffsetFine, B([$08]), 0, lValue), True));
+  Check('geen byte', 'False', BoolToStr(Mc303ReadValue(mpPartLevel, nil, 0, lValue), True));
+  Check('rondje fijne offset', 'True', BoolToStr(
+    Mc303ReadValue(mpPitchOffsetFine, Mc303ParamBytes(mpPitchOffsetFine, $B3), 0, lValue) and
+    (lValue = $B3), True));
+
+  { de standaardwaarden uit het handboek }
+  lOk := True;
+  for lId := mpRxPitchBend to mpRxSoft do
+    if (Mc303Params[lId].Min <> 0) or (Mc303Params[lId].Max <> 1) or
+       (Mc303Params[lId].Default <> 1) then lOk := False;
+  Check('Rx. schakelaars: 0..1, standaard aan', 'True', BoolToStr(lOk, True));
+  Check('key range', '0..127', Format('%d..%d', [Mc303Params[mpKeyRangeLow].Default,
+    Mc303Params[mpKeyRangeHigh].Default]));
+  Check('controllernummers', '16 17', Format('%d %d', [Mc303Params[mpCc1Number].Default,
+    Mc303Params[mpCc2Number].Default]));
+  Check('controllernummer bereik', '0..95', Format('%d..%d', [Mc303Params[mpCc1Number].Min,
+    Mc303Params[mpCc1Number].Max]));
+  Check('assign mode bereik', '0..2', Format('%d..%d', [Mc303Params[mpAssignMode].Min,
+    Mc303Params[mpAssignMode].Max]));
+  Check('fijne offset bereik', '8..248 128', Format('%d..%d %d', [Mc303Params[mpPitchOffsetFine].Min,
+    Mc303Params[mpPitchOffsetFine].Max, Mc303Params[mpPitchOffsetFine].Default]));
+  Check('mono/poly standaard poly', '1', IntToStr(Mc303Params[mpMonoPoly].Default));
+
+  { een van de nieuwe parameters gaat als DT1 de deur uit: part 2, key range low = 36 }
+  lData := Mc303SetParam($10, mpKeyRangeLow, 2, 36);
+  Check('key range low deel 2', 'F0 41 10 00 03 12 00 40 1A 1D 24 65 F7', Hex(lData));
+end;
+
 var
   p: Integer;
   lExp: string;
@@ -246,6 +317,7 @@ begin
   TestFindParam;
   TestRange;
   TestControllers;
+  TestMixer2;
 
   WriteLn(gChecks - gFails, ' van ', gChecks, ' controles goed');
   if gFails > 0 then Halt(1);

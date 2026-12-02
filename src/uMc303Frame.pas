@@ -13,7 +13,8 @@ unit uMc303Frame;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, StdCtrls, Graphics, uKnob, uKnobPaint, uMc303Sysex;
+  Classes, SysUtils, Forms, Controls, StdCtrls, Graphics, uKnob, uKnobPaint, uSegDisplay,
+  uMc303Sysex;
 
 type
   { Een knop is verdraaid: AId is de parameter, AValue de nieuwe waarde. }
@@ -23,7 +24,7 @@ type
     lblTitle: TLabel;
   private
     FKnobs: array[TMc303ParamId] of TKnob;
-    FValues: array[TMc303ParamId] of TLabel;
+    FValues: array[TMc303ParamId] of TSegDisplay;
     FOnParamChange: TMc303ParamEvent;
     function AddKnob(AId: TMc303ParamId; ALeft, ATop: Integer; AStyle: TKnobStyle;
       const ACaption: string; const ALabels: array of string; AWidth, AHeight: Integer): TKnob;
@@ -84,15 +85,13 @@ begin
 
   if AStyle = ksDial then
   begin
-    // tot de LED-display er is: de waarde als gewone tekst onder de knop
-    FValues[AId] := TLabel.Create(Self);
+    // de waarde op een LED-display onder de knop (drie cijfers, zoals de 0-127 van de MC-303)
+    FValues[AId] := TSegDisplay.Create(Self);
     FValues[AId].Parent := Self;
-    FValues[AId].Font.Color := $2020E0;             // rood (BGR)
-    FValues[AId].Font.Style := [fsBold];
-    FValues[AId].AutoSize := False;
-    FValues[AId].Alignment := taCenter;
-    FValues[AId].SetBounds(ALeft, ATop + AHeight + 2, AWidth, 16);
-    FValues[AId].Caption := IntToStr(Result.Value);
+    FValues[AId].Digits := 3;
+    FValues[AId].Left := ALeft + (AWidth - FValues[AId].Width) div 2;
+    FValues[AId].Top := ATop + AHeight + 4;
+    FValues[AId].Value := Result.Value;
   end;
 end;
 
@@ -155,7 +154,7 @@ begin
   lId := TMc303ParamId((Sender as TKnob).Tag);
   lValue := (Sender as TKnob).Value;
   if Assigned(FValues[lId]) then
-    FValues[lId].Caption := IntToStr(lValue);
+    FValues[lId].Value := lValue;
   if Assigned(FOnParamChange) then
     FOnParamChange(Self, lId, lValue);
 end;
@@ -165,7 +164,7 @@ begin
   if FKnobs[AId] = nil then Exit;
   FKnobs[AId].SetValueSilent(AValue);
   if Assigned(FValues[AId]) then
-    FValues[AId].Caption := IntToStr(FKnobs[AId].Value);
+    FValues[AId].Value := FKnobs[AId].Value;
 end;
 
 end.

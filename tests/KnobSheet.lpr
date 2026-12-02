@@ -2,12 +2,12 @@ program KnobSheet;
 
 {$mode objfpc}{$H+}
 
-{ Tekent een aantal draaiknoppen in een venster en slaat dat op als PNG, om het uiterlijk te
-  controleren zonder de editor te starten. Bouwen: lazbuild KnobSheet.lpi (vanuit deze map).
+{ Tekent een aantal draaiknoppen en LED-displays in een venster en slaat dat op als PNG, om het
+  uiterlijk te controleren zonder de editor te starten. Bouwen: lazbuild KnobSheet.lpi (vanuit deze map).
   Gebruik: KnobSheet.exe [bestand.png]   (standaard knobs.png naast de exe) }
 
 uses
-  Interfaces, Classes, SysUtils, Forms, Controls, Graphics, uKnob, uKnobPaint;
+  Interfaces, Classes, SysUtils, Forms, Controls, Graphics, uKnob, uKnobPaint, uSegDisplay;
 
 const
   cGrey = $A4A0A0;                   // het grijs van het oude programma (BGR)
@@ -32,6 +32,22 @@ begin
   Result.Value := AValue;
 end;
 
+function NewDisplay(AX, AY, ADigits, AValue: Integer; AColor: TColor = TColor($1414E4);
+  const AText: string = ''; AZeroPad: Boolean = True): TSegDisplay;
+begin
+  Result := TSegDisplay.Create(lForm);
+  Result.Parent := lForm;
+  Result.Digits := ADigits;
+  Result.ZeroPad := AZeroPad;
+  Result.LitColor := AColor;
+  Result.Left := AX;
+  Result.Top := AY;
+  if AText <> '' then
+    Result.Text := AText
+  else
+    Result.Value := AValue;
+end;
+
 var
   i: Integer;
   lKnob: TKnob;
@@ -41,7 +57,7 @@ begin
   lForm.Color := cGrey;
   lForm.BorderStyle := bsSingle;
   lForm.ClientWidth := 690;
-  lForm.ClientHeight := 200;
+  lForm.ClientHeight := 260;
   lForm.Position := poScreenCenter;
 
   // rij 1: doorlopende knoppen op 0, 32, 64, 96 en 127, daarna een uitgeschakelde
@@ -58,6 +74,19 @@ begin
   NewKnob(420, 90, 2, 0, 7, ksSelector,
     ['Chorus 1', 'Chorus 2', 'Chorus 3', 'Chorus 4', 'Feedback chorus', 'Flanger',
      'Short Delay', 'Short Delay (FB)'], 240, 76);
+
+  // rij 3: LED-displays: waarden, zonder voorloopnullen, negatief, te groot, groen, tekst
+  NewDisplay(20, 180, 3, 70);
+  NewDisplay(80, 180, 3, 0);
+  NewDisplay(140, 180, 3, 127);
+  NewDisplay(200, 180, 3, 5, TColor($1414E4), '', False);
+  NewDisplay(260, 180, 3, -63);
+  NewDisplay(320, 180, 3, 1000);
+  NewDisplay(380, 180, 2, 8, TColor($28C828));
+  NewDisplay(425, 180, 4, 0, TColor($1414E4), 'PAn');
+  NewDisplay(490, 180, 5, 0, TColor($1414E4), 'EdIt 0');
+  NewDisplay(580, 180, 3, 303);
+  NewDisplay(20, 214, 3, 64).Height := 32;
 
   lForm.Show;
   lKnob.SetFocus;

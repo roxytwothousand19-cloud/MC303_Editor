@@ -76,6 +76,16 @@ logic can be used for FMX later:
 Dial: drag up or down (Shift for fine). Selector: click or drag around the knob. Wheel: one step
 (Shift: a tenth of the range). Keys: arrows, PgUp/PgDn, Home/End. Double-click: back to the default.
 
+## LED display
+
+`src\uSegDisplay.pas` is the red seven-segment display (`TSegDisplay`) that shows the value under a
+knob. Lit segments are bright, unlit ones are a dark shadow, as on a real LED display. Same three
+layers as the knob: `uSegModel` (which segments a character lights and how a number is put in a fixed
+number of digits, no drawing), `uSegPaint` (draws it on a BGRABitmap) and `uSegDisplay` (the LCL
+control). `Value` shows a number in `Digits` digits (with leading zeros: `070`; too big: `---`; negative
+numbers get a `-`), `Text` shows letters that can be made with seven segments, and `LitColor` sets
+the colour (red by default, green as for the pan display of the old program).
+
 ## Tests
 
 Console programs, built with FPC from the `tests` folder:
@@ -84,14 +94,17 @@ Console programs, built with FPC from the `tests` folder:
 mkdir ..\.build
 fpc -Fu..\src -Fu..\..\shared -FE..\.build -FU..\.build TestMc303Sysex.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestKnobModel.pas
+fpc -Fu..\src -FE..\.build -FU..\.build TestSegModel.pas
 fpc -Fu..\..\shared\rtmidi\rtmidi-dll -FE..\.build -FU..\.build ListMidiPorts.pas
 ```
 
 - `TestMc303Sysex` checks the MC-303 SysEx messages against the examples in the Roland documentation.
 - `TestKnobModel` checks the calculations behind the knob.
+- `TestSegModel` checks the segments per character and how numbers are put in digits.
 - `ListMidiPorts` lists the MIDI ports through the shared RtMidi.
 
-`KnobSheet` draws a row of knobs and saves it as a PNG, to check the looks without starting the editor:
+`KnobSheet` draws a row of knobs and LED displays and saves it as a PNG, to check the looks without
+starting the editor:
 
 ```
 lazbuild KnobSheet.lpi

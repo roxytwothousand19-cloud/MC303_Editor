@@ -114,6 +114,10 @@ function Mc303Addr(AId: TMc303ParamId; APart: Integer = 0): Integer;
 function Mc303SetParam(ADeviceId: Byte; AId: TMc303ParamId; APart, AValue: Integer): TBytes;
 function Mc303RequestParam(ADeviceId: Byte; AId: TMc303ParamId; APart: Integer = 0): TBytes;
 
+{ Zoekt de parameter bij een adres uit een ontvangen DT1. APart is 0 voor een systeemparameter,
+  anders 1..16. False als het adres bij geen enkele bekende parameter hoort. }
+function Mc303FindParam(AAddress: Integer; out AId: TMc303ParamId; out APart: Integer): Boolean;
+
 implementation
 
 const
@@ -157,6 +161,33 @@ end;
 function Mc303RequestParam(ADeviceId: Byte; AId: TMc303ParamId; APart: Integer): TBytes;
 begin
   Result := BuildRQ1(Mc303Profile, ADeviceId, Mc303Addr(AId, APart), 1);
+end;
+
+function Mc303FindParam(AAddress: Integer; out AId: TMc303ParamId; out APart: Integer): Boolean;
+var
+  lId: TMc303ParamId;
+  lPart: Integer;
+begin
+  Result := False;
+  AId := Low(TMc303ParamId);
+  APart := 0;
+  for lId := Low(TMc303ParamId) to High(TMc303ParamId) do
+    if Mc303Params[lId].Scope = msSystem then
+    begin
+      if Mc303Addr(lId) = AAddress then
+      begin
+        AId := lId;
+        Exit(True);
+      end;
+    end
+    else
+      for lPart := 1 to MC303_PARTS do
+        if Mc303Addr(lId, lPart) = AAddress then
+        begin
+          AId := lId;
+          APart := lPart;
+          Exit(True);
+        end;
 end;
 
 end.

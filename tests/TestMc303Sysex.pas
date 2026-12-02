@@ -61,6 +61,45 @@ begin
   if lRaised then Check(AName, 'fout', 'fout') else Check(AName, 'fout', 'geen fout');
 end;
 
+{ Elk adres van elke parameter (en elk part) komt via Mc303FindParam bij dezelfde parameter terug,
+  en geen twee parameters delen een adres. }
+procedure TestFindParam;
+var
+  lId, lFoundId: TMc303ParamId;
+  lPart, lFoundPart, lFirst, lLast: Integer;
+  lOk, lAll: Boolean;
+begin
+  lAll := True;
+  for lId := Low(TMc303ParamId) to High(TMc303ParamId) do
+  begin
+    if Mc303Params[lId].Scope = msSystem then
+    begin
+      lFirst := 0;
+      lLast := 0;
+    end
+    else
+    begin
+      lFirst := 1;
+      lLast := MC303_PARTS;
+    end;
+    for lPart := lFirst to lLast do
+    begin
+      lOk := Mc303FindParam(Mc303Addr(lId, lPart), lFoundId, lFoundPart) and
+             (lFoundId = lId) and (lFoundPart = lPart);
+      if not lOk then
+      begin
+        lAll := False;
+        WriteLn('  niet teruggevonden: ', Mc303Params[lId].Name, ' part ', lPart);
+      end;
+    end;
+  end;
+  Check('alle adressen zijn terug te vinden', 'True', BoolToStr(lAll, True));
+  Check('onbekend adres', 'False',
+    BoolToStr(Mc303FindParam(RolandAddr([$00, $40, $01, $3F + 1]), lFoundId, lFoundPart), True));
+  Check('adres van een andere parameter in hetzelfde blok', 'False',
+    BoolToStr(Mc303FindParam(RolandAddr([$00, $40, $01, $00]), lFoundId, lFoundPart), True));
+end;
+
 var
   p: Integer;
   lExp: string;
@@ -107,6 +146,8 @@ begin
         Inc(gFails);
         WriteLn('FOUT  standaardwaarde buiten bereik: ', Name);
       end;
+
+  TestFindParam;
 
   WriteLn(gChecks - gFails, ' van ', gChecks, ' controles goed');
   if gFails > 0 then Halt(1);

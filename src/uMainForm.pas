@@ -2,16 +2,44 @@ unit uMainForm;
 
 {$mode objfpc}{$H+}
 
-{ Het hoofdvenster van de standalone MC-303-editor: alleen een venster om het frame in te zetten. }
+{ Het hoofdvenster van de standalone MC-303-editor. Het zet het editor-frame in een venster en
+  regelt de MIDI-verbinding: poorten kiezen, verbinden, verdraaide knoppen versturen en wat de
+  MC-303 terugmeldt op de knoppen zetten. Het frame zelf kent geen MIDI, zodat de VSR-880 het
+  later met zijn eigen verbinding kan hosten. }
 
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, uMc303Frame;
+  Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, IniFiles,
+  uMc303Frame, uMc303Sysex, uRolandSysEx, uRolandChannel;
 
 type
   TMainForm = class(TForm)
     Editor: TMc303Frame;
+  private
+    FChannel: TRolandChannel;
+    FTimer: TTimer;
+    FTopBar: TPanel;
+    FInBox: TComboBox;
+    FOutBox: TComboBox;
+    FConnect: TButton;
+    FStatus: TLabel;
+    FLog: TMemo;
+    procedure BuildControls;
+    procedure FillPorts;
+    procedure SelectSaved(ABox: TComboBox; const AName: string);
+    procedure SaveSettings;
+    procedure ConnectClick(Sender: TObject);
+    procedure TimerTick(Sender: TObject);
+    procedure ParamChange(Sender: TObject; AId: TMc303ParamId; AValue: Integer);
+    procedure ChannelDt1(Sender: TObject; AAddress: Integer; const AData: TBytes);
+    procedure ChannelMidi(Sender: TObject; AOutgoing: Boolean; const ABytes: TBytes);
+    procedure RequestAll;
+    procedure UpdateStatus;
+    function IniName: string;
+  public
+    constructor Create(TheOwner: TComponent); override;
+    destructor Destroy; override;
   end;
 
 var
@@ -20,5 +48,262 @@ var
 implementation
 
 {$R *.lfm}
+
+const
+  cMaxLogLines = 300;
+
+{ "Steinberg UR22-1 0" -> "Steinberg UR22-1": Windows zet een volgnummer achter de poortnaam, dat
+  kan bij een andere aansluiting veranderen. }
+function StripPortIndex(const AName: string): string;
+var
+  lPos: Integer;
+begin
+  Result := Trim(AName);
+  lPos := Length(Result);
+  while (lPos > 0) and (Result[lPos] in ['0'..'9']) do
+    Dec(lPos);
+  if (lPos > 0) and (lPos < Length(Result)) and (Result[lPos] = ' ') then
+    Result := Trim(Copy(Result, 1, lPos));
+end;
+
+function HexString(const ABytes: TBytes): string;
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 0 to High(ABytes) do
+  begin
+    if i > 0 then Result := Result + ' ';
+    Result := Result + IntToHex(ABytes[i], 2);
+  end;
+end;
+
+constructor TMainForm.Create(TheOwner: TComponent);
+begin
+  inherited Create(TheOwner);
+  FChannel := TRolandChannel.Create(Mc303Profile, MC303_DEVICE_DEFAULT, 40, 'MC303');
+  FChannel.OnDt1 := @ChannelDt1;
+  FChannel.OnMidi := @ChannelMidi;
+  BuildControls;
+  Editor.OnParamChange := @ParamChange;
+  FillPorts;
+  FTimer := TTimer.Create(Self);
+  FTimer.Interval := 10;
+  FTimer.OnTimer := @TimerTick;
+  UpdateStatus;
+end;
+
+destructor TMainForm.Destroy;
+begin
+  FTimer.Enabled := False;
+  SaveSettings;
+  FChannel.Free;
+  inherited Destroy;
+end;
+
+procedure TMainForm.BuildControls;
+var
+  lLabel: TLabel;
+begin
+  FTopBar := TPanel.Create(Self);
+  FTopBar.Parent := Self;
+  FTopBar.Align := alTop;
+  FTopBar.Height := 36;
+  FTopBar.BevelOuter := bvNone;
+
+  lLabel := TLabel.Create(Self);
+  lLabel.Parent := FTopBar;
+  lLabel.Caption := 'MIDI in';
+  lLabel.SetBounds(8, 11, 44, 16);
+
+  FInBox := TComboBox.Create(Self);
+  FInBox.Parent := FTopBar;
+  FInBox.Style := csDropDownList;
+  FInBox.SetBounds(56, 6, 190, 24);
+
+  lLabel := TLabel.Create(Self);
+  lLabel.Parent := FTopBar;
+  lLabel.Caption := 'out';
+  lLabel.SetBounds(258, 11, 24, 16);
+
+  FOutBox := TComboBox.Create(Self);
+  FOutBox.Parent := FTopBar;
+  FOutBox.Style := csDropDownList;
+  FOutBox.SetBounds(286, 6, 190, 24);
+
+  FConnect := TButton.Create(Self);
+  FConnect.Parent := FTopBar;
+  FConnect.Caption := 'Connect';
+  FConnect.SetBounds(488, 5, 80, 26);
+  FConnect.OnClick := @ConnectClick;
+
+  FStatus := TLabel.Create(Self);
+  FStatus.Parent := FTopBar;
+  FStatus.SetBounds(580, 11, 400, 16);
+
+  FLog := TMemo.Create(Self);
+  FLog.Parent := Self;
+  FLog.Align := alBottom;
+  FLog.Height := 110;
+  FLog.ReadOnly := True;
+  FLog.ScrollBars := ssVertical;
+  FLog.Font.Name := 'Courier New';
+  FLog.Font.Size := 8;
+end;
+
+function TMainForm.IniName: string;
+begin
+  Result := ChangeFileExt(ParamStr(0), '.ini');
+end;
+
+procedure TMainForm.SelectSaved(ABox: TComboBox; const AName: string);
+var
+  i: Integer;
+begin
+  if AName = '' then Exit;
+  i := ABox.Items.IndexOf(AName);
+  if i < 0 then
+    for i := 0 to ABox.Items.Count - 1 do
+      if StripPortIndex(ABox.Items[i]) = StripPortIndex(AName) then
+        Break;
+  if (i >= 0) and (i < ABox.Items.Count) then
+    ABox.ItemIndex := i;
+end;
+
+procedure TMainForm.FillPorts;
+var
+  lIns, lOuts: TStringList;
+  lIni: TIniFile;
+begin
+  lIns := TStringList.Create;
+  lOuts := TStringList.Create;
+  try
+    FChannel.ListPorts(lIns, lOuts);
+    FInBox.Items.Assign(lIns);
+    FOutBox.Items.Assign(lOuts);
+  finally
+    lOuts.Free;
+    lIns.Free;
+  end;
+  lIni := TIniFile.Create(IniName);
+  try
+    SelectSaved(FInBox, lIni.ReadString('midi', 'in', ''));
+    SelectSaved(FOutBox, lIni.ReadString('midi', 'out', ''));
+  finally
+    lIni.Free;
+  end;
+  if (FInBox.ItemIndex < 0) and (FInBox.Items.Count > 0) then FInBox.ItemIndex := 0;
+  if (FOutBox.ItemIndex < 0) and (FOutBox.Items.Count > 0) then FOutBox.ItemIndex := 0;
+end;
+
+procedure TMainForm.SaveSettings;
+var
+  lIni: TIniFile;
+begin
+  try
+    lIni := TIniFile.Create(IniName);
+    try
+      if FInBox.ItemIndex >= 0 then lIni.WriteString('midi', 'in', FInBox.Text);
+      if FOutBox.ItemIndex >= 0 then lIni.WriteString('midi', 'out', FOutBox.Text);
+    finally
+      lIni.Free;
+    end;
+  except
+    // de ini is niet te schrijven (bijvoorbeeld een map zonder schrijfrecht): niet erg
+  end;
+end;
+
+procedure TMainForm.ConnectClick(Sender: TObject);
+begin
+  if FChannel.Connected then
+  begin
+    FChannel.Close;
+    FConnect.Caption := 'Connect';
+  end
+  else
+  begin
+    if (FInBox.ItemIndex < 0) or (FOutBox.ItemIndex < 0) then
+    begin
+      UpdateStatus;
+      Exit;
+    end;
+    if FChannel.Open(StripPortIndex(FInBox.Text), StripPortIndex(FOutBox.Text)) then
+    begin
+      FConnect.Caption := 'Disconnect';
+      SaveSettings;
+      FChannel.ResetAnswer;
+      FChannel.RequestIdentity;
+      RequestAll;
+    end;
+  end;
+  UpdateStatus;
+end;
+
+{ Vraagt alle bekende systeemparameters op, zodat de knoppen gaan staan zoals de MC-303 staat. }
+procedure TMainForm.RequestAll;
+var
+  lId: TMc303ParamId;
+begin
+  for lId := Low(TMc303ParamId) to High(TMc303ParamId) do
+    if Mc303Params[lId].Scope = msSystem then
+      FChannel.RequestData(Mc303Addr(lId), 1);
+end;
+
+procedure TMainForm.ParamChange(Sender: TObject; AId: TMc303ParamId; AValue: Integer);
+begin
+  if not FChannel.Connected then Exit;
+  if Mc303Params[AId].Scope <> msSystem then Exit;      // de partparameters komen nog
+  FChannel.SendData(Mc303Addr(AId), [AValue]);
+end;
+
+procedure TMainForm.ChannelDt1(Sender: TObject; AAddress: Integer; const AData: TBytes);
+var
+  lId: TMc303ParamId;
+  lPart: Integer;
+begin
+  if Length(AData) < 1 then Exit;
+  if not Mc303FindParam(AAddress, lId, lPart) then Exit;
+  if lPart <> 0 then Exit;
+  Editor.SetParam(lId, AData[0]);
+end;
+
+procedure TMainForm.ChannelMidi(Sender: TObject; AOutgoing: Boolean; const ABytes: TBytes);
+begin
+  if AOutgoing then
+    FLog.Lines.Add('TX ' + HexString(ABytes))
+  else
+    FLog.Lines.Add('RX ' + HexString(ABytes));
+  while FLog.Lines.Count > cMaxLogLines do
+    FLog.Lines.Delete(0);
+  FLog.SelStart := Length(FLog.Text);
+  FLog.SelLength := 0;
+end;
+
+procedure TMainForm.TimerTick(Sender: TObject);
+begin
+  FChannel.Poll(GetTickCount64);
+  UpdateStatus;
+end;
+
+procedure TMainForm.UpdateStatus;
+var
+  lText: string;
+begin
+  if FChannel.Connected then
+  begin
+    lText := 'connected';
+    if FChannel.Answered then
+      lText := lText + ', MC-303 answers'
+    else
+      lText := lText + ', no answer yet';
+    lText := lText + Format('  (TX %d, RX %d)', [FChannel.TxCount, FChannel.RxCount]);
+  end
+  else if FChannel.LastError <> '' then
+    lText := 'not connected: ' + FChannel.LastError
+  else
+    lText := 'not connected';
+  if FStatus.Caption <> lText then
+    FStatus.Caption := lText;
+end;
 
 end.

@@ -45,6 +45,23 @@ lazbuild MC303.lpi
 
 The program ends up in `bin\MC303.exe`.
 
+## Using the editor
+
+Pick the MIDI in and out ports of the MC-303 at the top and press **Connect** (the choice is
+remembered in `MC303.ini` next to the program). On connecting the editor asks the MC-303 for its
+current values, so the knobs go to where the unit is. Turning a knob sends the value to the MC-303
+(only the last value per parameter is sent while you drag, with at least 40 ms between messages),
+and a value the MC-303 sends is shown on the knob without being sent back. The box at the bottom
+shows every message sent (TX) and received (RX) in hex, which helps when something does not answer.
+
+At the moment the delay/reverb section is built (the system parameters, which do not depend on
+the unit's mode). The rest of the screens follow, see `docs\screens-check.md` for what has to be
+different from the old program.
+
+The SysEx and the connection come from the shared repository (`uRolandSysEx`, `uRolandChannel`); the
+editor screen itself does not open any MIDI port (`TMc303Frame`), so a host such as the VSR-880
+software can give it its own connection.
+
 ## Knobs
 
 `src\uKnob.pas` is a rotary knob (`TKnob`) in two forms, as in the old program: a round dial with a

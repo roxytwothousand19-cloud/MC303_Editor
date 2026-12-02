@@ -7,8 +7,8 @@ unit uMc303Frame;
   luistert naar OnParamChange en stuurt het bericht, en meldt waarden van de MC-303 terug met
   SetParam.
 
-  Nu: de sectie delay/reverb (systeemparameters), met de bereiken uit uMc303Sysex. De rest komt
-  stap voor stap erbij. }
+  Nu: de secties delay/reverb en flanger/chorus (systeemparameters), met de bereiken uit
+  uMc303Sysex. De rest komt stap voor stap erbij. }
 
 interface
 
@@ -28,7 +28,9 @@ type
     function AddKnob(AId: TMc303ParamId; ALeft, ATop: Integer; AStyle: TKnobStyle;
       const ACaption: string; const ALabels: array of string; AWidth, AHeight: Integer): TKnob;
     procedure KnobChange(Sender: TObject);
+    procedure AddSectionTitle(const ACaption: string; ATop: Integer);
     procedure BuildReverbSection;
+    procedure BuildChorusSection;
   public
     constructor Create(AOwner: TComponent); override;
     { Zet een waarde die van de MC-303 komt, zonder OnParamChange (anders stuurt de editor hem terug). }
@@ -49,6 +51,7 @@ begin
   Color := cPanelGrey;
   lblTitle.Font.Color := clWhite;
   BuildReverbSection;
+  BuildChorusSection;
 end;
 
 function TMc303Frame.AddKnob(AId: TMc303ParamId; ALeft, ATop: Integer; AStyle: TKnobStyle;
@@ -93,18 +96,23 @@ begin
   end;
 end;
 
-procedure TMc303Frame.BuildReverbSection;
-const
-  cTop = 86;
+procedure TMc303Frame.AddSectionTitle(const ACaption: string; ATop: Integer);
 var
   lTitle: TLabel;
 begin
   lTitle := TLabel.Create(Self);
   lTitle.Parent := Self;
-  lTitle.Caption := 'delay / reverb';
+  lTitle.Caption := ACaption;
   lTitle.Font.Color := clWhite;
   lTitle.Font.Style := [fsBold];
-  lTitle.SetBounds(16, 44, 200, 16);
+  lTitle.SetBounds(16, ATop, 200, 16);
+end;
+
+procedure TMc303Frame.BuildReverbSection;
+const
+  cTop = 86;
+begin
+  AddSectionTitle('delay / reverb', 44);
 
   AddKnob(mpReverbMacro, 16, cTop, ksSelector, 'reverb macro',
     ['Room 1', 'Room 2', 'Room 3', 'Hall 1', 'Hall 2', 'Plate', 'Delay', 'Panning Delay'],
@@ -117,6 +125,26 @@ begin
   AddKnob(mpReverbTime, 556, cTop + 14, ksDial, 'time', [], 56, 44);
   AddKnob(mpReverbDelayFeedback, 622, cTop + 14, ksDial, 'feedback', [], 56, 44);
   AddKnob(mpReverbSendToChorus, 688, cTop + 14, ksDial, 'to chorus', [], 56, 44);
+end;
+
+procedure TMc303Frame.BuildChorusSection;
+const
+  cTop = 232;
+begin
+  AddSectionTitle('flanger / chorus', 190);
+
+  AddKnob(mpChorusMacro, 16, cTop, ksSelector, 'chorus macro',
+    ['Chorus 1', 'Chorus 2', 'Chorus 3', 'Chorus 4', 'Feedback chorus', 'Flanger',
+     'Short Delay', 'Short Delay (FB)'],
+    240, 76);
+  AddKnob(mpChorusPreLpf, 270, cTop, ksSelector, 'pre-LPF',
+    ['0', '1', '2', '3', '4', '5', '6', '7'], 100, 76);
+  AddKnob(mpChorusLevel, 390, cTop + 14, ksDial, 'level', [], 56, 44);
+  AddKnob(mpChorusFeedback, 456, cTop + 14, ksDial, 'feedback', [], 56, 44);
+  AddKnob(mpChorusDelay, 522, cTop + 14, ksDial, 'delay', [], 56, 44);
+  AddKnob(mpChorusRate, 588, cTop + 14, ksDial, 'rate', [], 56, 44);
+  AddKnob(mpChorusDepth, 654, cTop + 14, ksDial, 'depth', [], 56, 44);
+  AddKnob(mpChorusSendToReverb, 720, cTop + 14, ksDial, 'to reverb', [], 56, 44);
 end;
 
 procedure TMc303Frame.KnobChange(Sender: TObject);

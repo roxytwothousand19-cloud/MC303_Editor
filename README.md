@@ -26,7 +26,18 @@ by itself when you run the program from the IDE or from `bin\`.
 
 ## Building
 
-With Lazarus 3 / Free Pascal 3.2.2:
+With Lazarus 3 / Free Pascal 3.2.2. The knobs are drawn with
+[BGRABitmap](https://github.com/bgrabitmap/bgrabitmap) (smooth edges), whose source is expected two
+levels above this project, as for the VSR-880 project:
+
+```
+Documents\
+  lazarus-packages\
+    bgrabitmap\bgrabitmap\   <- the BGRABitmap units
+  delphi\
+    shared\
+    MC303_V2\
+```
 
 ```
 lazbuild MC303.lpi
@@ -34,16 +45,41 @@ lazbuild MC303.lpi
 
 The program ends up in `bin\MC303.exe`.
 
-Tests (console programs, build them with FPC from the `tests` folder):
+## Knobs
+
+`src\uKnob.pas` is a rotary knob (`TKnob`) in two forms, as in the old program: a round dial with a
+ring of ticks, and a selector with the names of its positions around it. It is not a registered
+component; create it in code (see `src\uMc303Frame.pas`). It is split in three layers, so the same
+logic can be used for FMX later:
+
+- `uKnobModel`: value, angle and how mouse, wheel and keys change the value (no drawing, no LCL).
+- `uKnobPaint`: draws the knob on a BGRABitmap.
+- `uKnob`: the LCL control (mouse, wheel, keyboard, focus and the names around a selector).
+
+Dial: drag up or down (Shift for fine). Selector: click or drag around the knob. Wheel: one step
+(Shift: a tenth of the range). Keys: arrows, PgUp/PgDn, Home/End. Double-click: back to the default.
+
+## Tests
+
+Console programs, built with FPC from the `tests` folder:
 
 ```
 mkdir ..\.build
 fpc -Fu..\src -Fu..\..\shared -FE..\.build -FU..\.build TestMc303Sysex.pas
+fpc -Fu..\src -FE..\.build -FU..\.build TestKnobModel.pas
 fpc -Fu..\..\shared\rtmidi\rtmidi-dll -FE..\.build -FU..\.build ListMidiPorts.pas
 ```
 
 - `TestMc303Sysex` checks the MC-303 SysEx messages against the examples in the Roland documentation.
+- `TestKnobModel` checks the calculations behind the knob.
 - `ListMidiPorts` lists the MIDI ports through the shared RtMidi.
+
+`KnobSheet` draws a row of knobs and saves it as a PNG, to check the looks without starting the editor:
+
+```
+lazbuild KnobSheet.lpi
+..\.build\KnobSheet.exe knobs.png
+```
 
 ## Screenshots
 

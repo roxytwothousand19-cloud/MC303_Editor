@@ -48,6 +48,18 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
+        <Filename Value="src\uKnobModel.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src\uKnobPaint.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src\uKnob.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
         <Filename Value="..\shared\uRolandSysEx.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
@@ -61,7 +73,7 @@
     </Target>
     <SearchPaths>
       <IncludeFiles Value="$(ProjOutDir)"/>
-      <OtherUnitFiles Value="src;..\shared;..\shared\rtmidi\rtmidi-dll"/>
+      <OtherUnitFiles Value="src;..\shared;..\shared\rtmidi\rtmidi-dll;..\..\lazarus-packages\bgrabitmap\bgrabitmap"/>
       <UnitOutputDirectory Value="lib\$(TargetCPU)-$(TargetOS)"/>
     </SearchPaths>
     <Linking>

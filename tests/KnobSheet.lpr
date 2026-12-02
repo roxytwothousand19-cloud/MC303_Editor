@@ -1,0 +1,78 @@
+program KnobSheet;
+
+{$mode objfpc}{$H+}
+
+{ Tekent een aantal draaiknoppen in een venster en slaat dat op als PNG, om het uiterlijk te
+  controleren zonder de editor te starten. Bouwen: lazbuild KnobSheet.lpi (vanuit deze map).
+  Gebruik: KnobSheet.exe [bestand.png]   (standaard knobs.png naast de exe) }
+
+uses
+  Interfaces, Classes, SysUtils, Forms, Controls, Graphics, uKnob, uKnobPaint;
+
+const
+  cGrey = $A4A0A0;                   // het grijs van het oude programma (BGR)
+  cDialValues: array[0..4] of Integer = (0, 32, 64, 96, 127);
+
+var
+  lForm: TForm;
+  lFile: string;
+
+function NewKnob(AX, AY, AValue, AMin, AMax: Integer; AStyle: TKnobStyle;
+  const ALabels: array of string; AWidth: Integer = 44; AHeight: Integer = 44): TKnob;
+var
+  i: Integer;
+begin
+  Result := TKnob.Create(lForm);
+  Result.Parent := lForm;
+  Result.SetBounds(AX, AY, AWidth, AHeight);
+  Result.Style := AStyle;
+  Result.SetRange(AMin, AMax, (AMin + AMax) div 2);
+  for i := 0 to High(ALabels) do
+    Result.Labels.Add(ALabels[i]);
+  Result.Value := AValue;
+end;
+
+var
+  i: Integer;
+  lKnob: TKnob;
+begin
+  Application.Initialize;
+  lForm := TForm.CreateNew(Application);
+  lForm.Color := cGrey;
+  lForm.BorderStyle := bsSingle;
+  lForm.ClientWidth := 690;
+  lForm.ClientHeight := 200;
+  lForm.Position := poScreenCenter;
+
+  // rij 1: doorlopende knoppen op 0, 32, 64, 96 en 127, daarna een uitgeschakelde
+  for i := 0 to 4 do
+    NewKnob(20 + i * 56, 16, cDialValues[i], 0, 127, ksDial, []);
+  lKnob := NewKnob(300, 16, 80, 0, 127, ksDial, []);
+  lKnob.Enabled := False;
+  lKnob := NewKnob(356, 16, 80, 0, 127, ksDial, []);   // met focus
+
+  // rij 2: keuzeknoppen
+  NewKnob(20, 90, 3, 0, 7, ksSelector,
+    ['Room 1', 'Room 2', 'Room 3', 'Hall 1', 'Hall 2', 'Plate', 'Delay', 'Panning Delay'], 220, 76);
+  NewKnob(280, 90, 5, 0, 7, ksSelector, ['0', '1', '2', '3', '4', '5', '6', '7'], 110, 76);
+  NewKnob(420, 90, 2, 0, 7, ksSelector,
+    ['Chorus 1', 'Chorus 2', 'Chorus 3', 'Chorus 4', 'Feedback chorus', 'Flanger',
+     'Short Delay', 'Short Delay (FB)'], 240, 76);
+
+  lForm.Show;
+  lKnob.SetFocus;
+  Application.ProcessMessages;
+
+  if ParamCount >= 1 then
+    lFile := ParamStr(1)
+  else
+    lFile := ExtractFilePath(ParamStr(0)) + 'knobs.png';
+  with TPortableNetworkGraphic.Create do
+  try
+    Assign(lForm.GetFormImage);
+    SaveToFile(lFile);
+  finally
+    Free;
+  end;
+  WriteLn(lFile);
+end.

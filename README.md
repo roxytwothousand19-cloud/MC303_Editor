@@ -59,8 +59,8 @@ The knob at the top right chooses the page. Built so far:
 - **sys-effects**: delay/reverb and flanger/chorus (system parameters, which do not depend on the
   unit's mode).
 - **mixer setup 1**: for each of the 16 parts the on/off switch (Rx. note message), the instrument,
-  level, pan, TVF cutoff and resonance, envelope attack, decay and release, vibrato rate, depth and
-  delay, and the sends to chorus and reverb. The display at the top shows the value of the last
+  the level (a fader), pan, TVF cutoff and resonance, envelope attack, decay and release, vibrato
+  rate, depth and delay, and the sends to chorus and reverb. The display at the top shows the value of the last
   changed parameter. The parts are numbered 1-16 as the MIDI channels of sound module mode. The
   instrument is the name of the tone (or of the rhythm set for a rhythm part) in a light blue box;
   click it for a menu with a submenu per bank (448 tones and the 12 rhythm sets, see
@@ -118,6 +118,16 @@ control). `Value` shows a number in `Digits` digits (with leading zeros: `070`; 
 numbers get a `-`), `Text` shows letters that can be made with seven segments, and `LitColor` sets
 the colour (red by default, green as for the pan display of the old program).
 
+## Fader
+
+`src﫞r.pas` is a slider (`TFader`), lying or standing (`Vertical`; the minimum is then at the
+bottom), used for the level of each part. Same layers as the knob: `uFaderModel` (where the handle
+stands for a value and which value belongs to a spot on the track, no drawing; the range is the
+same as the knob's), `uFaderPaint` (draws it on a BGRABitmap: a dark track with a green fill up to the
+handle) and `uFader` (the LCL control). Click or drag to set it; Shift moves the handle four times slower
+for fine setting. Wheel: one step (Shift: a tenth of the range). Keys: arrows, PgUp/PgDn, Home/End.
+Double-click: back to the default.
+
 ## Tests
 
 Console programs, built with FPC from the `tests` folder:
@@ -129,6 +139,7 @@ fpc -Fu..\src -FE..\.build -FU..\.build TestKnobModel.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestSegModel.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestEnvelope.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestMc303Tones.pas
+fpc -Fu..\src -FE..\.build -FU..\.build TestFaderModel.pas
 fpc -Fu..\..\shared\rtmidi\rtmidi-dll -FE..\.build -FU..\.build ListMidiPorts.pas
 ```
 
@@ -139,9 +150,11 @@ fpc -Fu..\..\shared\rtmidi\rtmidi-dll -FE..\.build -FU..\.build ListMidiPorts.pa
 - `TestEnvelope` checks the shape calculation of the envelope drawing.
 - `TestMc303Tones` checks the tone list (the number of tones per bank, unique and consecutive
   numbers, and the tones named in the Roland notes).
+- `TestFaderModel` checks the fader's track and the conversion between value and handle position
+  (lying and standing).
 - `ListMidiPorts` lists the MIDI ports through the shared RtMidi.
 
-`KnobSheet` draws a row of knobs and LED displays and saves it as a PNG, to check the looks without
+`KnobSheet` draws knobs, LED displays and faders and saves them as a PNG, to check the looks without
 starting the editor:
 
 ```

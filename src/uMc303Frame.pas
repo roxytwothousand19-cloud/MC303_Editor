@@ -31,7 +31,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Graphics, uKnob, uKnobPaint,
-  uSegDisplay, uLedSwitch, uEnvelopeView, uMc303Sysex, uMc303Tones, Menus;
+  uSegDisplay, uLedSwitch, uEnvelopeView, uFader, uMc303Sysex, uMc303Tones, Menus;
 
 type
   { Een knop of schakelaar is veranderd: AId is de parameter, APart het deel (0 = een
@@ -46,6 +46,7 @@ type
     Id: TMc303ParamId;
     Part: Integer;
     Knob: TKnob;
+    Fader: TFader;
     Switch: TLedSwitch;
     Display: TSegDisplay;
     Box: TPanel;                                // de naam van het instrument (Tone Number)
@@ -83,6 +84,7 @@ type
       ADisplay: TSegDisplay): Integer;
     function CreateKnob(AId: TMc303ParamId; APart, ALeft, ATop, AWidth, AHeight: Integer;
       AStyle: TKnobStyle; const ALabels: array of string): TKnob;
+    function CreateFader(AId: TMc303ParamId; APart, ALeft, ATop, AWidth, AHeight: Integer): TFader;
     function AddKnob(AId: TMc303ParamId; ALeft, ATop: Integer; AStyle: TKnobStyle;
       const ACaption: string; const ALabels: array of string; AWidth, AHeight: Integer): TKnob;
     function AddDial(AId: TMc303ParamId; APart, ALeft, ATop: Integer;
@@ -102,6 +104,7 @@ type
     procedure ApplyValue(AIndex, AValue: Integer);
     procedure KnobChange(Sender: TObject);
     procedure SwitchChange(Sender: TObject);
+    procedure FaderChange(Sender: TObject);
     procedure PageChange(Sender: TObject);
     procedure PairChange(Sender: TObject);
     procedure SourceChange(Sender: TObject);
@@ -221,6 +224,24 @@ begin
   Result.OnChange := @KnobChange;
 end;
 
+function TMc303Frame.CreateFader(AId: TMc303ParamId; APart, ALeft, ATop, AWidth,
+  AHeight: Integer): TFader;
+var
+  lIndex: Integer;
+begin
+  Result := TFader.Create(Self);
+  Result.Parent := FBuildParent;
+  Result.SetBounds(ALeft, ATop, AWidth, AHeight);
+  with Mc303Params[AId] do
+    Result.SetRange(Min, Max, Default);
+  Result.Hint := Mc303Params[AId].Name;
+  Result.SetValueSilent(CachedValue(AId, APart));
+  lIndex := NewBinding(AId, APart, nil, nil, nil);
+  FBind[lIndex].Fader := Result;
+  Result.Tag := lIndex;
+  Result.OnChange := @FaderChange;
+end;
+
 function TMc303Frame.AddKnob(AId: TMc303ParamId; ALeft, ATop: Integer; AStyle: TKnobStyle;
   const ACaption: string; const ALabels: array of string; AWidth, AHeight: Integer): TKnob;
 var
@@ -279,6 +300,8 @@ begin
       Switch.SetCheckedSilent(AValue <> 0);
     if Box <> nil then
       Box.Caption := ToneCaption(Part, AValue);
+    if Fader <> nil then
+      Fader.SetValueSilent(AValue);
     if Knob <> nil then
     begin
       Knob.SetValueSilent(AValue);
@@ -376,6 +399,11 @@ end;
 procedure TMc303Frame.SwitchChange(Sender: TObject);
 begin
   ApplyValue((Sender as TLedSwitch).Tag, Ord((Sender as TLedSwitch).Checked));
+end;
+
+procedure TMc303Frame.FaderChange(Sender: TObject);
+begin
+  ApplyValue((Sender as TFader).Tag, (Sender as TFader).Value);
 end;
 
 procedure TMc303Frame.NeedData(AFirst, ALast: TMc303ParamId; APart: Integer);
@@ -501,8 +529,11 @@ const
     mpPartLevel, mpPartPan, mpToneCutoff, mpToneResonance, mpToneAttack, mpToneDecay,
     mpToneRelease, mpToneVibratoRate, mpToneVibratoDepth, mpToneVibratoDelay, mpChorusSend,
     mpReverbSend);
+  cFader = 82;                       // de level is een fader van deze breedte
   cColX: array[0..cCols - 1] of Integer = (
-    264, 300, 352, 388, 444, 480, 516, 572, 608, 644, 700, 736);
+    264, 362, 414, 450, 506, 542, 578, 634, 670, 706, 762, 798);
+  cColW: array[0..cCols - 1] of Integer = (
+    cFader, cKnob, cKnob, cKnob, cKnob, cKnob, cKnob, cKnob, cKnob, cKnob, cKnob, cKnob);
   cColHead: array[0..cCols - 1] of string = (
     'level', 'pan', 'cutoff', 'res', 'attack', 'decay', 'release', 'rate', 'depth', 'delay',
     'chorus', 'reverb');
@@ -526,14 +557,14 @@ begin
   begin
     // het kopje midden boven zijn kolommen, zo breed als de tekst nodig heeft
     lLeft := cColX[cGroupFrom[i]] - 6;
-    lRight := cColX[cGroupTo[i]] + cKnob + 6;
+    lRight := cColX[cGroupTo[i]] + cColW[cGroupTo[i]] + 6;
     lWidth := lRight - lLeft;
     if lWidth < Length(cGroupText[i]) * 7 + 8 then
       lWidth := Length(cGroupText[i]) * 7 + 8;
     AddLabel((lLeft + lRight) div 2 - lWidth div 2, 4, lWidth, cGroupText[i], True, taCenter);
   end;
   for i := 0 to cCols - 1 do
-    AddLabel(cColX[i] - 8, 20, cKnob + 16, cColHead[i], False, taCenter, 7);
+    AddLabel(cColX[i] - 8, 20, cColW[i] + 16, cColHead[i], False, taCenter, 7);
 
   for lPart := 1 to MC303_PARTS do
   begin
@@ -567,7 +598,10 @@ begin
     lBox.Caption := ToneCaption(lPart, CachedValue(mpToneNumber, lPart));
 
     for i := 0 to cCols - 1 do
-      CreateKnob(cColId[i], lPart, cColX[i], lY, cKnob, cKnob, ksDial, []);
+      if cColId[i] = mpPartLevel then
+        CreateFader(cColId[i], lPart, cColX[i], lY + 2, cColW[i], 20)    // het volume is een fader
+      else
+        CreateKnob(cColId[i], lPart, cColX[i], lY, cKnob, cKnob, ksDial, []);
   end;
 end;
 

@@ -2,12 +2,13 @@ program KnobSheet;
 
 {$mode objfpc}{$H+}
 
-{ Tekent een aantal draaiknoppen en LED-displays in een venster en slaat dat op als PNG, om het
-  uiterlijk te controleren zonder de editor te starten. Bouwen: lazbuild KnobSheet.lpi (vanuit deze map).
+{ Tekent een aantal draaiknoppen, LED-displays en faders in een venster en slaat dat op als PNG, om
+  het uiterlijk te controleren zonder de editor te starten. Bouwen: lazbuild KnobSheet.lpi (vanuit deze map).
   Gebruik: KnobSheet.exe [bestand.png]   (standaard knobs.png naast de exe) }
 
 uses
-  Interfaces, Classes, SysUtils, Forms, Controls, Graphics, uKnob, uKnobPaint, uSegDisplay;
+  Interfaces, Classes, SysUtils, Forms, Controls, Graphics, uKnob, uKnobPaint, uSegDisplay,
+  uFader;
 
 const
   cGrey = $A4A0A0;                   // het grijs van het oude programma (BGR)
@@ -48,16 +49,27 @@ begin
     Result.Value := AValue;
 end;
 
+function NewFader(AX, AY, AWidth, AHeight, AValue: Integer; AVertical: Boolean = False): TFader;
+begin
+  Result := TFader.Create(lForm);
+  Result.Parent := lForm;
+  Result.SetBounds(AX, AY, AWidth, AHeight);
+  Result.Vertical := AVertical;
+  Result.SetRange(0, 127, 100);
+  Result.Value := AValue;
+end;
+
 var
   i: Integer;
   lKnob: TKnob;
+  lFader: TFader;
 begin
   Application.Initialize;
   lForm := TForm.CreateNew(Application);
   lForm.Color := cGrey;
   lForm.BorderStyle := bsSingle;
   lForm.ClientWidth := 690;
-  lForm.ClientHeight := 260;
+  lForm.ClientHeight := 410;
   lForm.Position := poScreenCenter;
 
   // rij 1: doorlopende knoppen op 0, 32, 64, 96 en 127, daarna een uitgeschakelde
@@ -88,7 +100,21 @@ begin
   NewDisplay(580, 180, 3, 303);
   NewDisplay(20, 214, 3, 64).Height := 32;
 
+  // rij 4: faders: liggend op 0, 50, 100 en 127, een uitgeschakelde, een met focus, en staand
+  NewFader(20, 270, 100, 20, 0);
+  NewFader(130, 270, 100, 20, 50);
+  NewFader(240, 270, 100, 20, 100);
+  NewFader(350, 270, 100, 20, 127);
+  NewFader(460, 270, 100, 20, 80).Enabled := False;
+  lFader := NewFader(570, 270, 100, 20, 80);
+  NewFader(20, 300, 160, 28, 90);
+  NewFader(190, 300, 160, 28, 30);
+  NewFader(430, 296, 20, 100, 70, True);
+  NewFader(460, 296, 20, 100, 0, True);
+  NewFader(490, 296, 28, 100, 127, True);
+
   lForm.Show;
+  lFader.SetFocus;
   lKnob.SetFocus;
   Application.ProcessMessages;
 

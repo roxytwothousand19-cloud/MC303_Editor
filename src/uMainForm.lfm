@@ -1,10 +1,10 @@
 object MainForm: TMainForm
   Left = 300
-  Height = 646
+  Height = 700
   Top = 100
   Width = 900
   Caption = 'MC-303 editor'
-  ClientHeight = 646
+  ClientHeight = 700
   ClientWidth = 900
   Position = poScreenCenter
   object Editor: TMc303Frame

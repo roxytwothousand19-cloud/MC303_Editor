@@ -118,6 +118,11 @@ function Mc303RequestParam(ADeviceId: Byte; AId: TMc303ParamId; APart: Integer =
   anders 1..16. False als het adres bij geen enkele bekende parameter hoort. }
 function Mc303FindParam(AAddress: Integer; out AId: TMc303ParamId; out APart: Integer): Boolean;
 
+{ Het aantal bytes van de parameter AFirst tot en met ALast, die in hetzelfde blok moeten staan.
+  Daarmee vraag je meerdere naast elkaar liggende parameters in een keer op (een RQ1 vanaf
+  Mc303Addr(AFirst, part) met deze grootte); het antwoord bevat dan alle bytes ertussen. }
+function Mc303RangeSize(AFirst, ALast: TMc303ParamId): Integer;
+
 implementation
 
 const
@@ -188,6 +193,16 @@ begin
           APart := lPart;
           Exit(True);
         end;
+end;
+
+function Mc303RangeSize(AFirst, ALast: TMc303ParamId): Integer;
+begin
+  if (Mc303Params[AFirst].Scope <> Mc303Params[ALast].Scope) or
+     (Mc303Params[AFirst].Third <> Mc303Params[ALast].Third) or
+     (Mc303Params[ALast].Offset < Mc303Params[AFirst].Offset) then
+    raise ERolandSysEx.CreateFmt('%s en %s liggen niet in dezelfde reeks',
+      [Mc303Params[AFirst].Name, Mc303Params[ALast].Name]);
+  Result := Mc303Params[ALast].Offset - Mc303Params[AFirst].Offset + 1;
 end;
 
 end.

@@ -76,6 +76,10 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
+        <Filename Value="src\uLedSwitch.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
         <Filename Value="..\shared\uRolandChannel.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>

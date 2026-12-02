@@ -54,9 +54,20 @@ current values, so the knobs go to where the unit is. Turning a knob sends the v
 and a value the MC-303 sends is shown on the knob without being sent back. The box at the bottom
 shows every message sent (TX) and received (RX) in hex, which helps when something does not answer.
 
-At the moment the delay/reverb section is built (the system parameters, which do not depend on
-the unit's mode). The rest of the screens follow, see `docs\screens-check.md` for what has to be
-different from the old program.
+The knob at the top right chooses the page. Built so far:
+
+- **sys-effects**: delay/reverb and flanger/chorus (system parameters, which do not depend on the
+  unit's mode).
+- **mixer setup 1**: for each of the 16 parts the on/off switch (Rx. note message), level, pan, TVF
+  cutoff and resonance, envelope attack, decay and release, vibrato rate, depth and delay, and the
+  sends to chorus and reverb. The display at the top shows the value of the last changed parameter.
+  The parts are numbered 1-16 as the MIDI channels of sound module mode. The instrument names are
+  not in yet. On connecting, each part is read with three messages (the switch, the range from level
+  to reverb send, and the tone modify range) instead of thirteen.
+
+The other pages follow, see `docs\screens-check.md` for what has to be different from the old
+program. The part parameters rely on the part blocks that still have to be confirmed on a real
+MC-303 (see the same document).
 
 The SysEx and the connection come from the shared repository (`uRolandSysEx`, `uRolandChannel`); the
 editor screen itself does not open any MIDI port (`TMc303Frame`), so a host such as the VSR-880

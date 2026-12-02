@@ -32,7 +32,7 @@ procedure DrawKnob(ABmp: TBGRABitmap; const AArea: TRect; AAngleDeg: Double;
 var
   lCx, lCy, lR: Single;
   lLine, lBody, lRed, lFocus: TBGRAPixel;
-  i: Integer;
+  i, lTicks: Integer;
   lA, lSin, lCos: Double;
 
   procedure Radial(AFrom, ATo: Single; ADeg: Double; AColor: TBGRAPixel; AWidth: Single);
@@ -72,16 +72,19 @@ begin
   case AStyle of
     ksDial:
       begin
-        // ring van streepjes langs de hele draaihoek
-        for i := 0 to KNOB_DIAL_TICKS - 1 do
-          Radial(0.80, 0.99, KNOB_START_DEG + KNOB_SWEEP_DEG * i / (KNOB_DIAL_TICKS - 1),
+        // ring van streepjes langs de hele draaihoek; bij een kleine knop minder, anders loopt het
+        // dicht
+        lTicks := KNOB_DIAL_TICKS;
+        if lR < 14 then lTicks := 11;
+        for i := 0 to lTicks - 1 do
+          Radial(0.80, 0.99, KNOB_START_DEG + KNOB_SWEEP_DEG * i / (lTicks - 1),
             lLine, Max(1.0, lR / 14));
         // het lichaam
         ABmp.FillEllipseAntialias(lCx, lCy, lR * 0.68, lR * 0.68, lBody);
         ABmp.EllipseAntialias(lCx, lCy, lR * 0.68, lR * 0.68, lLine, Max(1.0, lR / 16));
         // de rode stip
         ABmp.FillEllipseAntialias(lCx + lR * 0.46 * lSin, lCy - lR * 0.46 * lCos,
-          lR * 0.12, lR * 0.12, lRed);
+          Max(1.4, lR * 0.12), Max(1.4, lR * 0.12), lRed);
       end;
     ksSelector:
       begin

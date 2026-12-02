@@ -100,6 +100,46 @@ begin
     BoolToStr(Mc303FindParam(RolandAddr([$00, $40, $01, $00]), lFoundId, lFoundPart), True));
 end;
 
+{ Een reeks naast elkaar liggende parameters in een keer opvragen: de grootte klopt, het begin- en
+  eindadres liggen in dezelfde reeks, en elke byte van het antwoord vindt zijn parameter. }
+procedure TestRange;
+var
+  lPart, lSize, i: Integer;
+  lId: TMc303ParamId;
+  lFoundPart: Integer;
+  lRaised: Boolean;
+begin
+  Check('reeks level t/m reverb send', '10', IntToStr(Mc303RangeSize(mpPartLevel, mpReverbSend)));
+  Check('reeks tone modify 1 t/m 8', '8', IntToStr(Mc303RangeSize(mpToneVibratoRate, mpToneVibratoDelay)));
+  Check('reeks van een parameter', '1', IntToStr(Mc303RangeSize(mpPartPan, mpPartPan)));
+  for lPart := 1 to MC303_PARTS do
+  begin
+    lSize := Mc303RangeSize(mpPartLevel, mpReverbSend);
+    Check(Format('part %d: eind van de reeks', [lPart]), IntToHex(Mc303Addr(mpReverbSend, lPart), 8),
+      IntToHex(Mc303Addr(mpPartLevel, lPart) + lSize - 1, 8));
+  end;
+  // de panpot (offset 1C) ligt in de reeks level (19) .. reverb send (22), op zijn plaats
+  i := Mc303Params[mpPartPan].Offset - Mc303Params[mpPartLevel].Offset;
+  Check('panpot in de reeks', 'True',
+    BoolToStr(Mc303FindParam(Mc303Addr(mpPartLevel, 5) + i, lId, lFoundPart) and
+      (lId = mpPartPan) and (lFoundPart = 5), True));
+
+  lRaised := False;
+  try
+    Mc303RangeSize(mpReverbSend, mpPartLevel);                  // omgekeerd
+  except
+    on ERolandSysEx do lRaised := True;
+  end;
+  Check('omgekeerde reeks', 'True', BoolToStr(lRaised, True));
+  lRaised := False;
+  try
+    Mc303RangeSize(mpReverbMacro, mpPartLevel);                 // systeem en part door elkaar
+  except
+    on ERolandSysEx do lRaised := True;
+  end;
+  Check('systeem en part door elkaar', 'True', BoolToStr(lRaised, True));
+end;
+
 var
   p: Integer;
   lExp: string;
@@ -148,6 +188,7 @@ begin
       end;
 
   TestFindParam;
+  TestRange;
 
   WriteLn(gChecks - gFails, ' van ', gChecks, ' controles goed');
   if gFails > 0 then Halt(1);

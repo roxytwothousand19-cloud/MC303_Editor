@@ -31,7 +31,7 @@ type
     procedure SaveSettings;
     procedure ConnectClick(Sender: TObject);
     procedure TimerTick(Sender: TObject);
-    procedure ParamChange(Sender: TObject; AId: TMc303ParamId; AValue: Integer);
+    procedure ParamChange(Sender: TObject; AId: TMc303ParamId; APart, AValue: Integer);
     procedure ChannelDt1(Sender: TObject; AAddress: Integer; const AData: TBytes);
     procedure ChannelMidi(Sender: TObject; AOutgoing: Boolean; const ABytes: TBytes);
     procedure RequestAll;
@@ -239,32 +239,43 @@ begin
   UpdateStatus;
 end;
 
-{ Vraagt alle bekende systeemparameters op, zodat de knoppen gaan staan zoals de MC-303 staat. }
+{ Vraagt alle bekende parameters op, zodat de knoppen gaan staan zoals de MC-303 staat. De
+  systeemparameters een voor een; per part drie reeksen (de Rx. note-schakelaar, de reeks van
+  level tot reverb send en de tone modify-reeks), zodat er per part drie berichten nodig zijn in
+  plaats van dertien. }
 procedure TMainForm.RequestAll;
-var
-  lId: TMc303ParamId;
-begin
-  for lId := Low(TMc303ParamId) to High(TMc303ParamId) do
-    if Mc303Params[lId].Scope = msSystem then
-      FChannel.RequestData(Mc303Addr(lId), 1);
-end;
-
-procedure TMainForm.ParamChange(Sender: TObject; AId: TMc303ParamId; AValue: Integer);
-begin
-  if not FChannel.Connected then Exit;
-  if Mc303Params[AId].Scope <> msSystem then Exit;      // de partparameters komen nog
-  FChannel.SendData(Mc303Addr(AId), [AValue]);
-end;
-
-procedure TMainForm.ChannelDt1(Sender: TObject; AAddress: Integer; const AData: TBytes);
 var
   lId: TMc303ParamId;
   lPart: Integer;
 begin
-  if Length(AData) < 1 then Exit;
-  if not Mc303FindParam(AAddress, lId, lPart) then Exit;
-  if lPart <> 0 then Exit;
-  Editor.SetParam(lId, AData[0]);
+  for lId := Low(TMc303ParamId) to High(TMc303ParamId) do
+    if Mc303Params[lId].Scope = msSystem then
+      FChannel.RequestData(Mc303Addr(lId), 1);
+  for lPart := 1 to MC303_PARTS do
+  begin
+    FChannel.RequestData(Mc303Addr(mpRxNoteMessage, lPart), 1);
+    FChannel.RequestData(Mc303Addr(mpPartLevel, lPart), Mc303RangeSize(mpPartLevel, mpReverbSend));
+    FChannel.RequestData(Mc303Addr(mpToneVibratoRate, lPart),
+      Mc303RangeSize(mpToneVibratoRate, mpToneVibratoDelay));
+  end;
+end;
+
+procedure TMainForm.ParamChange(Sender: TObject; AId: TMc303ParamId; APart, AValue: Integer);
+begin
+  if not FChannel.Connected then Exit;
+  FChannel.SendData(Mc303Addr(AId, APart), [AValue]);
+end;
+
+{ Een DT1 kan meerdere naast elkaar liggende bytes bevatten (het antwoord op een reeks): elke
+  byte die bij een bekende parameter hoort komt op zijn knop. }
+procedure TMainForm.ChannelDt1(Sender: TObject; AAddress: Integer; const AData: TBytes);
+var
+  lId: TMc303ParamId;
+  lPart, i: Integer;
+begin
+  for i := 0 to High(AData) do
+    if Mc303FindParam(AAddress + i, lId, lPart) then
+      Editor.SetParam(lId, lPart, AData[i]);
 end;
 
 procedure TMainForm.ChannelMidi(Sender: TObject; AOutgoing: Boolean; const ABytes: TBytes);

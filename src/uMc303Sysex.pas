@@ -1,0 +1,162 @@
+unit uMc303Sysex;
+
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
+{ De SysEx-parameters van de Roland MC-303 als gewone gegevens (MIDI Implementation, Section 3,
+  "Parameter Address Map", model-ID 00 03). Geen MIDI-toegang en geen UI: de unit maakt alleen
+  de berichten; het bouwen zelf doet uRolandSysEx (repo RolandSysShared).
+
+  Een adres is 4 bytes: 00 40 <derde> <offset>.
+    - Systeemparameters: derde byte 00 of 01.
+    - Partparameters:    derde byte = (groep shl 4) or blok, groep 1 (offset 00..4B) of 2
+                         (offset 00..5A, de controller-instellingen). Het blok hangt af van het
+                         partnummer, zie Mc303PartBlock.
+
+  Nog niet opgenomen: de rest van de partparameters, de drum-setup (00 41 ..) en de bulk dump. }
+
+interface
+
+uses
+{$IFnDEF FPC}
+  System.SysUtils,
+{$ELSE}
+  SysUtils,
+{$ENDIF}
+  uRolandSysEx;
+
+const
+  MC303_MODEL_1        = $00;
+  MC303_MODEL_2        = $03;
+  MC303_DEVICE_DEFAULT = $10;      // device-ID 17 (10H)
+  MC303_PARTS          = 16;
+
+type
+  TMc303Scope = (msSystem, msPart);
+
+  TMc303ParamId = (
+    // systeem
+    mpMasterVolume, mpMasterKeyShift, mpMasterPan,
+    mpReverbMacro, mpReverbCharacter, mpReverbPreLpf, mpReverbLevel, mpReverbTime,
+    mpReverbDelayFeedback, mpReverbSendToChorus,
+    mpChorusMacro, mpChorusPreLpf, mpChorusLevel, mpChorusFeedback, mpChorusDelay,
+    mpChorusRate, mpChorusDepth, mpChorusSendToReverb,
+    // part
+    mpRxChannel, mpRxNoteMessage,
+    mpPartLevel, mpPartPan, mpChorusSend, mpReverbSend,
+    mpToneVibratoRate, mpToneVibratoDepth, mpToneCutoff, mpToneResonance,
+    mpToneAttack, mpToneDecay, mpToneRelease, mpToneVibratoDelay,
+    mpLfoWaveform);
+
+  TMc303Param = record
+    Name: string;
+    Scope: TMc303Scope;
+    Third: Byte;           // systeem: derde adresbyte; part: groep (1 of 2)
+    Offset: Byte;          // vierde adresbyte
+    Min, Max: Integer;     // geldige waarden van de ene databyte
+    Default: Integer;
+  end;
+
+const
+  Mc303Params: array[TMc303ParamId] of TMc303Param = (
+    (Name: 'Master Volume';         Scope: msSystem; Third: 0; Offset: $04; Min: 0;  Max: 127; Default: 127),
+    (Name: 'Master Key-Shift';      Scope: msSystem; Third: 0; Offset: $05; Min: $28; Max: $58; Default: $40),
+    (Name: 'Master Pan';            Scope: msSystem; Third: 0; Offset: $06; Min: 1;  Max: 127; Default: $40),
+
+    (Name: 'Reverb Macro';          Scope: msSystem; Third: 1; Offset: $30; Min: 0;  Max: 7;   Default: 4),
+    (Name: 'Reverb Character';      Scope: msSystem; Third: 1; Offset: $31; Min: 0;  Max: 7;   Default: 4),
+    (Name: 'Reverb Pre-LPF';        Scope: msSystem; Third: 1; Offset: $32; Min: 0;  Max: 7;   Default: 0),
+    (Name: 'Reverb Level';          Scope: msSystem; Third: 1; Offset: $33; Min: 0;  Max: 127; Default: 64),
+    (Name: 'Reverb Time';           Scope: msSystem; Third: 1; Offset: $34; Min: 0;  Max: 127; Default: 64),
+    (Name: 'Reverb Delay Feedback'; Scope: msSystem; Third: 1; Offset: $35; Min: 0;  Max: 127; Default: 0),
+    (Name: 'Reverb Send To Chorus'; Scope: msSystem; Third: 1; Offset: $36; Min: 0;  Max: 127; Default: 0),
+
+    (Name: 'Chorus Macro';          Scope: msSystem; Third: 1; Offset: $38; Min: 0;  Max: 7;   Default: 2),
+    (Name: 'Chorus Pre-LPF';        Scope: msSystem; Third: 1; Offset: $39; Min: 0;  Max: 7;   Default: 0),
+    (Name: 'Chorus Level';          Scope: msSystem; Third: 1; Offset: $3A; Min: 0;  Max: 127; Default: 64),
+    (Name: 'Chorus Feedback';       Scope: msSystem; Third: 1; Offset: $3B; Min: 0;  Max: 127; Default: 8),
+    (Name: 'Chorus Delay';          Scope: msSystem; Third: 1; Offset: $3C; Min: 0;  Max: 127; Default: 80),
+    (Name: 'Chorus Rate';           Scope: msSystem; Third: 1; Offset: $3D; Min: 0;  Max: 127; Default: 3),
+    (Name: 'Chorus Depth';          Scope: msSystem; Third: 1; Offset: $3E; Min: 0;  Max: 127; Default: 19),
+    (Name: 'Chorus Send To Reverb'; Scope: msSystem; Third: 1; Offset: $3F; Min: 0;  Max: 127; Default: 0),
+
+    (Name: 'Rx. Channel';           Scope: msPart; Third: 1; Offset: $02; Min: 0;  Max: 16;  Default: 0),   // 16 = OFF
+    (Name: 'Rx. Note Message';      Scope: msPart; Third: 1; Offset: $08; Min: 0;  Max: 1;   Default: 1),
+    (Name: 'Part Level';            Scope: msPart; Third: 1; Offset: $19; Min: 0;  Max: 127; Default: 100),
+    (Name: 'Part Panpot';           Scope: msPart; Third: 1; Offset: $1C; Min: 0;  Max: 127; Default: $40), // 0 = random
+    (Name: 'Chorus Send Level';     Scope: msPart; Third: 1; Offset: $21; Min: 0;  Max: 127; Default: 0),
+    (Name: 'Reverb Send Level';     Scope: msPart; Third: 1; Offset: $22; Min: 0;  Max: 127; Default: 40),
+    (Name: 'Tone Modify 1 (Vibrato Rate)';  Scope: msPart; Third: 1; Offset: $30; Min: $0E; Max: $72; Default: $40),
+    (Name: 'Tone Modify 2 (Vibrato Depth)'; Scope: msPart; Third: 1; Offset: $31; Min: $0E; Max: $72; Default: $40),
+    (Name: 'Tone Modify 3 (TVF Cutoff)';    Scope: msPart; Third: 1; Offset: $32; Min: $0E; Max: $72; Default: $40),
+    (Name: 'Tone Modify 4 (TVF Resonance)'; Scope: msPart; Third: 1; Offset: $33; Min: $0E; Max: $72; Default: $40),
+    (Name: 'Tone Modify 5 (Attack)';        Scope: msPart; Third: 1; Offset: $34; Min: $0E; Max: $72; Default: $40),
+    (Name: 'Tone Modify 6 (Decay)';         Scope: msPart; Third: 1; Offset: $35; Min: $0E; Max: $72; Default: $40),
+    (Name: 'Tone Modify 7 (Release)';       Scope: msPart; Third: 1; Offset: $36; Min: $0E; Max: $72; Default: $40),
+    (Name: 'Tone Modify 8 (Vibrato Delay)'; Scope: msPart; Third: 1; Offset: $37; Min: $0E; Max: $72; Default: $40),
+    (Name: 'LFO Wave Form';         Scope: msPart; Third: 1; Offset: $39; Min: 0;  Max: 5;   Default: 0)
+  );
+
+function Mc303Profile: TRolandProfile;
+
+{ Het blokgetal x (0..F) van deel APart (1..16) in het adres. Gebaseerd op de berichten in de
+  Roland-notities "MC-303 System Exclusive Messages" (SN60) en "Advanced MIDI Programming";
+  die komen overeen, maar het handboek zelf noemt voor deel 1 blok 1. Controleer dat op een echte
+  MC-303 voordat je erop vertrouwt. }
+function Mc303PartBlock(APart: Integer): Byte;
+
+{ Adres van een parameter. Voor msSystem is APart onbelangrijk, voor msPart 1..16. }
+function Mc303Addr(AId: TMc303ParamId; APart: Integer = 0): Integer;
+
+{ Bericht om de waarde te zetten (DT1) of op te vragen (RQ1). Een waarde buiten Min..Max geeft
+  een ERolandSysEx. }
+function Mc303SetParam(ADeviceId: Byte; AId: TMc303ParamId; APart, AValue: Integer): TBytes;
+function Mc303RequestParam(ADeviceId: Byte; AId: TMc303ParamId; APart: Integer = 0): TBytes;
+
+implementation
+
+const
+  cPartBlock: array[1..MC303_PARTS] of Byte =
+    ($8, $A, $B, $C, $D, $E, $F, $0, $1, $9, $2, $3, $4, $5, $6, $7);
+
+function Mc303Profile: TRolandProfile;
+begin
+  Result := RolandProfile([MC303_MODEL_1, MC303_MODEL_2], 4);
+end;
+
+function Mc303PartBlock(APart: Integer): Byte;
+begin
+  if (APart < 1) or (APart > MC303_PARTS) then
+    raise ERolandSysEx.CreateFmt('Partnummer %d is niet 1..%d', [APart, MC303_PARTS]);
+  Result := cPartBlock[APart];
+end;
+
+function Mc303Addr(AId: TMc303ParamId; APart: Integer): Integer;
+var
+  lThird: Byte;
+begin
+  with Mc303Params[AId] do
+  begin
+    if Scope = msPart then
+      lThird := (Third shl 4) or Mc303PartBlock(APart)
+    else
+      lThird := Third;
+    Result := RolandAddr([$00, $40, lThird, Offset]);
+  end;
+end;
+
+function Mc303SetParam(ADeviceId: Byte; AId: TMc303ParamId; APart, AValue: Integer): TBytes;
+begin
+  with Mc303Params[AId] do
+    if (AValue < Min) or (AValue > Max) then
+      raise ERolandSysEx.CreateFmt('%s: waarde %d valt buiten %d..%d', [Name, AValue, Min, Max]);
+  Result := BuildDT1(Mc303Profile, ADeviceId, Mc303Addr(AId, APart), [AValue]);
+end;
+
+function Mc303RequestParam(ADeviceId: Byte; AId: TMc303ParamId; APart: Integer): TBytes;
+begin
+  Result := BuildRQ1(Mc303Profile, ADeviceId, Mc303Addr(AId, APart), 1);
+end;
+
+end.

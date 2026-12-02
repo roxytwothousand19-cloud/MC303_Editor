@@ -1,0 +1,113 @@
+program TestMc303Sysex;
+
+{$MODE Delphi}
+{$APPTYPE CONSOLE}
+
+{ Controleert uMc303Sysex met de berichten uit de Roland-documentatie: "MC-303 System Exclusive
+  Messages" (SN60, Rx. Note Message van alle 16 parts) en "Advanced MIDI Programming with the
+  MC-303" (voorbeelden). Bouwen met FPC, vanuit deze map:
+    fpc -Fu..\src -Fu..\..\shared TestMc303Sysex.pas }
+
+uses
+  SysUtils, uRolandSysEx, uMc303Sysex;
+
+const
+  // derde adresbyte en checksum per part 1..16, uit Mc303sys.pdf (Rx. Note Message uit en aan)
+  cThird: array[1..16] of Byte =
+    ($18, $1A, $1B, $1C, $1D, $1E, $1F, $10, $11, $19, $12, $13, $14, $15, $16, $17);
+  cSumOff: array[1..16] of Byte =
+    ($20, $1E, $1D, $1C, $1B, $1A, $19, $28, $27, $1F, $26, $25, $24, $23, $22, $21);
+  cSumOn: array[1..16] of Byte =
+    ($1F, $1D, $1C, $1B, $1A, $19, $18, $27, $26, $1E, $25, $24, $23, $22, $21, $20);
+
+var
+  gFails: Integer = 0;
+  gChecks: Integer = 0;
+
+function Hex(const ABytes: TBytes): string;
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 0 to High(ABytes) do
+  begin
+    if i > 0 then Result := Result + ' ';
+    Result := Result + IntToHex(ABytes[i], 2);
+  end;
+end;
+
+procedure Check(const AName, AExpected, AActual: string);
+begin
+  Inc(gChecks);
+  if AExpected <> AActual then
+  begin
+    Inc(gFails);
+    WriteLn('FOUT  ', AName);
+    WriteLn('  verwacht: ', AExpected);
+    WriteLn('  gekregen: ', AActual);
+  end;
+end;
+
+procedure CheckSetRaises(const AName: string; AId: TMc303ParamId; APart, AValue: Integer);
+var
+  lRaised: Boolean;
+begin
+  lRaised := False;
+  try
+    Mc303SetParam($10, AId, APart, AValue);
+  except
+    on ERolandSysEx do lRaised := True;
+  end;
+  if lRaised then Check(AName, 'fout', 'fout') else Check(AName, 'fout', 'geen fout');
+end;
+
+var
+  p: Integer;
+  lExp: string;
+begin
+  { Rx. Note Message van alle 16 parts, uit en aan (Mc303sys.pdf) }
+  for p := 1 to 16 do
+  begin
+    lExp := Format('F0 41 10 00 03 12 00 40 %s 08 00 %s F7',
+      [IntToHex(cThird[p], 2), IntToHex(cSumOff[p], 2)]);
+    Check(Format('part %d note uit', [p]), lExp,
+      Hex(Mc303SetParam($10, mpRxNoteMessage, p, 0)));
+    lExp := Format('F0 41 10 00 03 12 00 40 %s 08 01 %s F7',
+      [IntToHex(cThird[p], 2), IntToHex(cSumOn[p], 2)]);
+    Check(Format('part %d note aan', [p]), lExp,
+      Hex(Mc303SetParam($10, mpRxNoteMessage, p, 1)));
+  end;
+
+  { Voorbeelden uit "Advanced MIDI Programming with the MC-303" }
+  Check('reverb macro delay', 'F0 41 10 00 03 12 00 40 01 30 06 09 F7',
+    Hex(Mc303SetParam($10, mpReverbMacro, 0, 6)));
+  Check('chorus macro flanger', 'F0 41 10 00 03 12 00 40 01 38 05 02 F7',
+    Hex(Mc303SetParam($10, mpChorusMacro, 0, 5)));
+  Check('part 12 panpot random', 'F0 41 10 00 03 12 00 40 13 1C 00 11 F7',
+    Hex(Mc303SetParam($10, mpPartPan, 12, 0)));
+  Check('part 8 LFO square', 'F0 41 10 00 03 12 00 40 10 39 03 74 F7',
+    Hex(Mc303SetParam($10, mpLfoWaveform, 8, 3)));
+
+  { RQ1 en adressen }
+  Check('RQ1 reverb macro', 'F0 41 10 00 03 11 00 40 01 30 00 00 00 01 0E F7',
+    Hex(Mc303RequestParam($10, mpReverbMacro)));
+  Check('adres reverb macro', '001000B0', IntToHex(Mc303Addr(mpReverbMacro), 8));
+
+  { Waarden buiten het bereik, ongeldig part }
+  CheckSetRaises('reverb macro 8', mpReverbMacro, 0, 8);
+  CheckSetRaises('tone modify 13', mpToneCutoff, 1, $0D);
+  CheckSetRaises('part 0', mpPartLevel, 0, 1);
+  CheckSetRaises('part 17', mpPartLevel, 17, 1);
+
+  { Elke parameter heeft een standaardwaarde binnen zijn bereik }
+  for p := Ord(Low(TMc303ParamId)) to Ord(High(TMc303ParamId)) do
+    with Mc303Params[TMc303ParamId(p)] do
+      if (Default < Min) or (Default > Max) then
+      begin
+        Inc(gFails);
+        WriteLn('FOUT  standaardwaarde buiten bereik: ', Name);
+      end;
+
+  WriteLn(gChecks - gFails, ' van ', gChecks, ' controles goed');
+  if gFails > 0 then Halt(1);
+end.

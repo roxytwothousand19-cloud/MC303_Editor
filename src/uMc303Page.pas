@@ -15,18 +15,26 @@ unit uMc303Page;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, uMc303Sysex, uMc303Registry;
+  Classes, SysUtils, Forms, Controls, Graphics, uMc303Sysex, uMc303Registry, uMc303Scale;
 
 type
   TMc303Page = class(TFrame)
   private
     FRegistry: TMc303Registry;
+    FScaler: TMc303Scaler;
+    FScale: Integer;
+    function GetScale: Integer;
   protected
     { Zet de knoppen neer. Registry, BuildOwner en BuildParent staan klaar. }
     procedure Build; virtual;
+    { Zet de maten van wat er nu is op de schaal (opnieuw), voor controls die later bijkomen. }
+    procedure ApplyScale;
   public
     { Koppelt de pagina aan het register en bouwt hem. Roep dit aan nadat Parent gezet is. }
+    destructor Destroy; override;
     procedure Setup(ARegistry: TMc303Registry);
+    { Schaalt de pagina naar een percentage van het ontwerp (100 = zoals ontworpen). Zie uMc303Scale. }
+    procedure SetScale(APercent: Integer); virtual;
     { De pagina wordt getoond (door de gebruiker gekozen): bouw wat nog moet en vraag wat in beeld is. }
     procedure Activate; virtual;
     { Vraagt (via Registry.NeedData en NeedRange) de waarden die nu in beeld zijn en die niet bij het
@@ -36,11 +44,40 @@ type
       afhangt. Doet standaard niets. }
     procedure ValuesChanged(AId: TMc303ParamId; APart: Integer); virtual;
     property Registry: TMc303Registry read FRegistry;
+    property Scale: Integer read GetScale;
   end;
 
 implementation
 
 {$R *.lfm}
+
+destructor TMc303Page.Destroy;
+begin
+  FScaler.Free;
+  inherited Destroy;
+end;
+
+function TMc303Page.GetScale: Integer;
+begin
+  if FScale = 0 then
+    Result := 100
+  else
+    Result := FScale;
+end;
+
+procedure TMc303Page.SetScale(APercent: Integer);
+begin
+  if FScaler = nil then
+    FScaler := TMc303Scaler.Create;
+  FScale := APercent;
+  FScaler.Apply(Self, APercent);
+end;
+
+procedure TMc303Page.ApplyScale;
+begin
+  if FScaler <> nil then
+    FScaler.Apply(Self, FScale);
+end;
 
 procedure TMc303Page.Setup(ARegistry: TMc303Registry);
 begin

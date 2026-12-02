@@ -10,7 +10,7 @@ program TestFrame;
 
 uses
   Interfaces, Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Buttons, uKnob, uFader, uMc303Sysex,
-  uMc303Tones, uMc303Registry, uMc303Frame;
+  uMc303Tones, uMc303Registry, uMc303Frame, uMc303PageMidi, uMc303MidiChecks, uMc303Scale;
 
 type
   TSink = class
@@ -21,6 +21,9 @@ type
     Ranges: Integer;
     LastRangeCount: Integer;
     LastRangeSlot: Integer;
+    MidiClicks: Integer;
+    LastMidiClick: Integer;
+    procedure OnMidiClick(Sender: TObject; AIndex: Integer);
     procedure OnParam(Sender: TObject; AId: TMc303ParamId; APart, AValue: Integer);
     procedure OnNeed(Sender: TObject; AFirst, ALast: TMc303ParamId; APart: Integer);
     procedure OnRange(Sender: TObject; AId: TMc303ParamId; ASlot, ACount: Integer);
@@ -37,6 +40,12 @@ begin
   LastId := AId;
   LastPart := APart;
   LastValue := AValue;
+end;
+
+procedure TSink.OnMidiClick(Sender: TObject; AIndex: Integer);
+begin
+  Inc(MidiClicks);
+  LastMidiClick := AIndex;
 end;
 
 procedure TSink.OnNeed(Sender: TObject; AFirst, ALast: TMc303ParamId; APart: Integer);
@@ -146,6 +155,10 @@ var
   lSink: TSink;
   lPage: TKnob;
   lButton: TSpeedButton;
+  lView: TMidiCheckView;
+  lStatus: TMidiStatus;
+  lKnob: TKnob;
+  lW, lLeft, lTop: Integer;
   lBefore, i: Integer;
 begin
   Application.Initialize;
@@ -167,7 +180,7 @@ begin
   // de paginakeuze
   lPage := nil;
   for i := 0 to gAll.Count - 1 do
-    if (TObject(gAll[i]) is TKnob) and (TKnob(gAll[i]).Max = 4) and (TKnob(gAll[i]).Labels.Count = 5) then
+    if (TObject(gAll[i]) is TKnob) and (TKnob(gAll[i]).Max = 5) and (TKnob(gAll[i]).Labels.Count = 6) and (TKnob(gAll[i]).Labels[0] = 'sys-effects') then
       lPage := TKnob(gAll[i]);
   Check('de paginakeuze bestaat', 'True', BoolToStr(lPage <> nil, True));
   if lPage = nil then Halt(2);
@@ -296,6 +309,57 @@ begin
   lButton.Click;
   Check('terug naar part 1: zijn BEND pitch', '68', KnobValue('BEND Pitch Control', 1));
   Check('...en zijn aangepaste PAf-cel', '100', KnobValue('PAf LFO1 Rate Control', 1));
+
+  // de MIDI-pagina: dezelfde regels als het MIDI-tabblad van de VSR-880
+  lPage.Value := 5;
+  lView := nil;
+  for i := 0 to gAll.Count - 1 do
+    if TObject(gAll[i]) is TMidiCheckView then
+      lView := TMidiCheckView(gAll[i]);
+  Check('de MIDI-pagina heeft zijn regels-vlak', 'True', BoolToStr(lView <> nil, True));
+  Check('de pagina is zichtbaar', 'True', BoolToStr(lView.Parent.Visible, True));
+  FillChar(lStatus, SizeOf(lStatus), 0);
+  lStatus.InName := 'Loop';
+  lStatus.OutName := 'Loop';
+  lStatus.DeviceId := $10;
+  lStatus.ModelId := 3;
+  lFrame.SetMidiChecks(BuildMidiChecks(lStatus));
+  Check('er zijn 4 regels', '4', IntToStr(Length(lView.Checks)));
+  Check('niet verbonden: de poortregel klopt niet', 'False', BoolToStr(lView.Checks[MIDI_CHECK_PORT].Ok, True));
+  lStatus.Connected := True;
+  lStatus.TxCount := 5;
+  lStatus.RxCount := 5;
+  lStatus.Answered := True;
+  lFrame.SetMidiChecks(BuildMidiChecks(lStatus));
+  Check('verbonden en beantwoord: alles klopt', 'True', BoolToStr(MidiChecksAllOk(lView.Checks), True));
+  Check('de antwoordregel noemt Device ID en Model', 'Device ID 10   Model 03',
+    lView.Checks[MIDI_CHECK_ANSWER].Detail);
+  lFrame.OnMidiCheckClick := @lSink.OnMidiClick;
+  lView.OnCheckClick(lView, MIDI_CHECK_RX);                   // wat een klik op een regel doorgeeft
+  Check('een klik op een regel komt bij de host', '2', IntToStr(lSink.LastMidiClick));
+
+  // schalen: alles rekent vanaf de ontwerpmaat, dus terug naar 100% geeft precies het begin
+  lPage.Value := 3;
+  lKnob := KnobWith('MOD Pitch Control', 1);
+  lW := lKnob.Width;
+  lLeft := lKnob.Left;
+  lTop := lKnob.Top;
+  lFrame.SetScale(70);
+  Check('70%: het scherm is 630 breed', '630', IntToStr(lFrame.ScaledWidth));
+  Check('70%: een knop is 70% zo breed', IntToStr(ScaleValue(lW, 70)), IntToStr(lKnob.Width));
+  Check('70%: ...en staat op 70% van zijn plek', IntToStr(ScaleValue(lLeft, 70)), IntToStr(lKnob.Left));
+  lPage.Value := 4;                                            // de drum-rijen worden nu pas gebouwd
+  lKnob := KnobWith(Mc303Params[mpDrumPanpot].Name, 1);
+  Check('de later gebouwde drum-rijen staan ook op 70%', IntToStr(ScaleValue(22, 70)), IntToStr(lKnob.Width));
+  lFrame.SetScale(85);
+  Check('85%: de drumknop is 85%', IntToStr(ScaleValue(22, 85)), IntToStr(lKnob.Width));
+  lFrame.SetScale(100);
+  lKnob := KnobWith('MOD Pitch Control', 1);
+  Check('terug op 100%: de breedte is weer precies zoals hij was', IntToStr(lW), IntToStr(lKnob.Width));
+  Check('...de plek ook (links)', IntToStr(lLeft), IntToStr(lKnob.Left));
+  Check('...en boven', IntToStr(lTop), IntToStr(lKnob.Top));
+  Check('...en het scherm is weer 900 breed', '900', IntToStr(lFrame.ScaledWidth));
+  Check('...en de drumknop is weer 22', '22', IntToStr(KnobWith(Mc303Params[mpDrumPanpot].Name, 1).Width));
 
   WriteLn(gChecks - gFails, ' van ', gChecks, ' controles goed');
   lForm.Free;

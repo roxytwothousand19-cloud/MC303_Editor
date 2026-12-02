@@ -16,7 +16,8 @@ unit uMc303Frame;
     mixer setup 2   uMc303PageMixer2    per part: velocity, toetsbereik, controllernummers, pitch,
                                         ritme, assign en de ontvangstschakelaars;
     LFO/ADSR        uMc303PageLfo       een part tegelijk: golfvorm, tabel van 6 bronnen x 11 waarden, envelope;
-    drum setup      uMc303PageDrum      per kaart en per noot de drum-instellingen.
+    drum setup      uMc303PageDrum      per kaart en per noot de drum-instellingen;
+    MIDI setup      uMc303PageMidi      dezelfde regels als het MIDI-tabblad van de VSR-880 (de host levert ze).
   Een host kan ook alleen de pagina's laden die hij wil: maak ze met TXxxPage.Create, zet Parent en roep
   Setup met een TMc303Registry aan.
 
@@ -29,7 +30,7 @@ interface
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Graphics, uKnob, uKnobPaint, uSegDisplay,
   uMc303Sysex, uMc303Tones, uMc303Registry, uMc303Page, uMc303PageEffects, uMc303PageMixer1,
-  uMc303PageMixer2, uMc303PageLfo, uMc303PageDrum;
+  uMc303PageMixer2, uMc303PageLfo, uMc303PageDrum, uMc303PageMidi, uMc303MidiChecks, uMc303Scale;
 
 type
   TMc303Frame = class(TFrame)
@@ -37,7 +38,11 @@ type
   private
     FRegistry: TMc303Registry;
     FHeader: TPanel;
-    FPages: array[0..4] of TMc303Page;
+    FPages: array[0..5] of TMc303Page;
+    FMidi: TMidiPage;
+    FScaler: TMc303Scaler;
+    FScale: Integer;
+    FOnMidiCheckClick: TMidiCheckClickEvent;
     FMixer1: TMixer1Page;
     FPageKnob: TKnob;
     FValueName: TLabel;
@@ -48,6 +53,7 @@ type
     procedure BuildHeader;
     procedure AddPage(AIndex: Integer; APage: TMc303Page);
     procedure PageChange(Sender: TObject);
+    procedure MidiCheckClick(Sender: TObject; AIndex: Integer);
     procedure UserChange(Sender: TObject; AId: TMc303ParamId; APart, AValue: Integer);
     procedure NeedData(Sender: TObject; AFirst, ALast: TMc303ParamId; APart: Integer);
     procedure NeedRange(Sender: TObject; AId: TMc303ParamId; ASlot, ACount: Integer);
@@ -64,6 +70,19 @@ type
     { Kiest een instrument voor een part: AValue is CC#00 * 128 + (PC - 1), zie uMc303Tones. Dit is
       wat het keuzemenu doet; het zet de naam in het vakje en meldt het via OnParamChange. }
     procedure SelectTone(APart, AValue: Integer);
+    { De regels van de MIDI-pagina (zie uMc303MidiChecks); de host maakt ze uit de stand van zijn
+      verbinding en roept dit aan als er iets veranderd is. Zelfde regels = niets opnieuw tekenen. }
+    procedure SetMidiChecks(const AChecks: TMidiChecks);
+    { Toont de MIDI-pagina (bijvoorbeeld bij het starten zolang er niet verbonden is). }
+    procedure ShowMidiPage;
+    { Schaalt het hele scherm naar een percentage van het ontwerp (100 = 900 x 554 pixels). De host
+      zet daarna zijn paneel of venster op ScaledWidth x ScaledHeight. }
+    procedure SetScale(APercent: Integer);
+    function ScaledWidth: Integer;
+    function ScaledHeight: Integer;
+    property Scale: Integer read FScale;
+    { Een klik op een regel van de MIDI-pagina: poort kiezen of de test herhalen. }
+    property OnMidiCheckClick: TMidiCheckClickEvent read FOnMidiCheckClick write FOnMidiCheckClick;
     property OnParamChange: TMc303ParamEvent read FOnParamChange write FOnParamChange;
     property OnNeedData: TMc303NeedEvent read FOnNeedData write FOnNeedData;
     property OnNeedRange: TMc303NeedRangeEvent read FOnNeedRange write FOnNeedRange;
@@ -89,12 +108,17 @@ begin
   AddPage(2, TMixer2Page.Create(Self));
   AddPage(3, TLfoPage.Create(Self));
   AddPage(4, TDrumPage.Create(Self));
+  FMidi := TMidiPage.Create(Self);
+  AddPage(5, FMidi);
+  FMidi.OnCheckClick := @MidiCheckClick;
+  FScale := 100;
   PageChange(nil);
 end;
 
 destructor TMc303Frame.Destroy;
 begin
   inherited Destroy;                            // eerst de besturingen, dan het register
+  FScaler.Free;
   FRegistry.Free;
 end;
 
@@ -137,13 +161,14 @@ begin
   FPageKnob.Parent := FHeader;
   FPageKnob.SetBounds(620, 2, 270, 80);
   FPageKnob.Style := ksSelector;
-  FPageKnob.SetRange(0, 4, 0);
+  FPageKnob.SetRange(0, 5, 0);
   FPageKnob.SetValueSilent(0);                 // SetRange houdt de oude waarde aan: begin vooraan
   FPageKnob.Labels.Add('sys-effects');
   FPageKnob.Labels.Add('mixer setup 1');
   FPageKnob.Labels.Add('mixer setup 2');
   FPageKnob.Labels.Add('LFO/ADSR');
   FPageKnob.Labels.Add('drum setup');
+  FPageKnob.Labels.Add('MIDI setup');
   FPageKnob.OnChange := @PageChange;
 end;
 
@@ -161,6 +186,53 @@ end;
 procedure TMc303Frame.RequestVisible;
 begin
   FPages[FPageKnob.Value].RequestData;
+end;
+
+{ ---- de MIDI-pagina en de schaal ---- }
+
+procedure TMc303Frame.SetMidiChecks(const AChecks: TMidiChecks);
+begin
+  FMidi.SetChecks(AChecks);
+end;
+
+procedure TMc303Frame.ShowMidiPage;
+begin
+  FPageKnob.Value := 5;                        // meldt PageChange via OnChange
+end;
+
+procedure TMc303Frame.MidiCheckClick(Sender: TObject; AIndex: Integer);
+begin
+  if Assigned(FOnMidiCheckClick) then
+    FOnMidiCheckClick(Self, AIndex);
+end;
+
+const
+  cDesignWidth = 900;                          // het ontwerp: de kop van 84 en de pagina van 470
+  cDesignHeight = 554;
+
+function TMc303Frame.ScaledWidth: Integer;
+begin
+  Result := ScaleValue(cDesignWidth, FScale);
+end;
+
+function TMc303Frame.ScaledHeight: Integer;
+begin
+  Result := ScaleValue(cDesignHeight, FScale);
+end;
+
+procedure TMc303Frame.SetScale(APercent: Integer);
+var
+  i: Integer;
+begin
+  if APercent < 25 then APercent := 25;
+  if APercent > 200 then APercent := 200;
+  FScale := APercent;
+  if FScaler = nil then
+    FScaler := TMc303Scaler.Create;
+  FScaler.Apply(FHeader, APercent);              // de kop
+  FHeader.Height := ScaleValue(84, APercent);
+  for i := Low(FPages) to High(FPages) do
+    FPages[i].SetScale(APercent);
 end;
 
 { ---- berichten ---- }

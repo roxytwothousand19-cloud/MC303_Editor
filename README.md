@@ -94,10 +94,20 @@ The knob at the top right chooses the page. Built so far:
   consecutive). The names of the sounds a rhythm set has on each note (the Rhythm set list in the
   manual) are not in yet. The defaults shown before the unit has answered are guesses; the manual
   gives none for these settings.
+- **MIDI setup**: the same screen as the MIDI tab of the VSR-880 recorder software: an orange panel with
+  one line per setting and a tick or a red cross on the right. The lines are the MIDI port (the chosen
+  in and out), MIDI OUT (TX) open, MIDI IN (RX) open, and whether the MC-303 answers (it shows the
+  Device ID and the model). What does not tick says how to fix it. A click on a line does something:
+  on the port line it connects, or (when connected) takes the next port and connects again; on the
+  other lines it repeats the test (an Identity Request and a system parameter). The editor shows this
+  page when it starts. The frame draws it from the lines the host gives it (`SetMidiChecks`, made by
+  `uMc303MidiChecks` from the state of the connection) and does not open MIDI itself.
 
-The MIDI devices page will follow (for now the ports are chosen in the bar at the top), see
-`docs\screens-check.md` for what has to be different from the old program. The part parameters rely
-on the part blocks that still have to be confirmed on a real MC-303 (see the same document).
+The ports can still be chosen with the boxes in the bar at the top. The **size** box there shows the
+whole editor at 100%, 85% or 70% of its design size (see "Scaling" below); the choice is remembered in
+`MC303.ini`. See `docs\screens-check.md` for what has to be different from the old program. The part
+parameters rely on the part blocks that still have to be confirmed on a real MC-303 (see the same
+document).
 
 The SysEx and the connection come from the shared repository (`uRolandSysEx`, `uRolandChannel`); the
 editor screen itself does not open any MIDI port (`TMc303Frame`), so a host such as the VSR-880
@@ -116,6 +126,7 @@ unit of its own, so a page can be built, tested and loaded in a host without the
 | mixer setup 2 | `uMc303PageMixer2` | `TMixer2Page` |
 | LFO/ADSR | `uMc303PageLfo` | `TLfoPage` |
 | drum setup | `uMc303PageDrum` | `TDrumPage` |
+| MIDI setup | `uMc303PageMidi` | `TMidiPage` |
 
 All pages inherit from `TMc303Page` (`uMc303Page`), which has `Build` (put the controls down),
 `Activate` (the page is shown), `RequestData` (ask the unit for what is in view) and `ValuesChanged`
@@ -129,6 +140,17 @@ with `Registry.AddKnob`, `CreateKnob`, `CreateFader`, `CreateSwitch` and `AddLab
 `TMc303Frame.Create`. A host that wants only some pages creates them itself (`TXxxPage.Create`, set
 `Parent`, call `Setup` with a `TMc303Registry`, and hook up the registry's `OnUserChange`, `OnNeedData`
 and `OnNeedRange`).
+
+## Scaling
+
+`TMc303Frame.SetScale(percent)` shows the whole editor at a percentage of its design size (900 x 554
+pixels at 100%), for a smaller window or a panel in the host. `ScaledWidth` and `ScaledHeight` give the
+size the host has to give the frame. Every control is placed at its design position (at 100%), and
+`uMc303Scale` calculates each position, size and font from that design size every time, so going from
+100% to 70% and back gives exactly the starting layout, with no rounding drift. Controls built later
+(the drum rows are built the first time you open the page) are put on the current scale when they are
+built. The top bar of the stand-alone window (ports, connect, size) does not scale; the smallest size
+(70%, 630 pixels wide) still shows all of it.
 
 ## Knobs
 
@@ -176,6 +198,7 @@ fpc -Fu..\src -FE..\.build -FU..\.build TestSegModel.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestEnvelope.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestMc303Tones.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestFaderModel.pas
+fpc -Fu..\src -FE..\.build -FU..\.build TestMidiChecks.pas
 fpc -Fu..\..\shared\rtmidi\rtmidi-dll -FE..\.build -FU..\.build ListMidiPorts.pas
 ```
 
@@ -189,12 +212,16 @@ fpc -Fu..\..\shared\rtmidi\rtmidi-dll -FE..\.build -FU..\.build ListMidiPorts.pa
   numbers, and the tones named in the Roland notes) and the note names.
 - `TestFaderModel` checks the fader's track and the conversion between value and handle position
   (lying and standing).
+- `TestMidiChecks` checks the lines of the MIDI page for each state of the connection (which tick,
+  the texts, comparing).
 - `ListMidiPorts` lists the MIDI ports through the shared RtMidi.
 
 `TestFrame` builds the whole screen without MIDI and checks the pages: values set with `SetParam` end
 up on the right controls (also the instrument names and rhythm parts), the same parameter on two pages
 stays equal, a page asks for the right data when you open it (the drum rows are built only the first time),
-the drum map and the LFO part switch the knobs, and a user change is reported. It opens a window for a
+the drum map and the LFO part switch the knobs, the MIDI page shows the lines it is given and
+reports a click, scaling to 70% and back gives the exact starting layout (also for the drum rows built
+later), and a user change is reported. It opens a window for a
 moment (needs the LCL, so it is built with lazbuild):
 
 ```

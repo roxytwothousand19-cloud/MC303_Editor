@@ -140,6 +140,7 @@ begin
   finally
     FScroll.EnableAlign;
   end;
+  ApplyScale;                                   // de rijen zijn op 100% gebouwd: zet ze op de schaal
 end;
 
 { Laat de rijen de gekozen kaart tonen. }

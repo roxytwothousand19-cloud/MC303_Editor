@@ -11,7 +11,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, IniFiles,
-  uMc303Frame, uMc303Sysex, uRolandSysEx, uRolandChannel;
+  uMc303Frame, uMc303Sysex, uMc303MidiChecks, uRolandSysEx, uRolandChannel;
 
 type
   TMainForm = class(TForm)
@@ -23,6 +23,9 @@ type
     FInBox: TComboBox;
     FOutBox: TComboBox;
     FConnect: TButton;
+    FScaleBox: TComboBox;
+    FTestUntil: Int64;                   // tot dit moment (ms) heet de MIDI-test "bezig"
+    FNextChecks: Int64;                  // wanneer de regels van de MIDI-pagina weer bijgewerkt worden
     FStatus: TLabel;
     FLog: TMemo;
     procedure BuildControls;
@@ -30,6 +33,13 @@ type
     procedure SelectSaved(ABox: TComboBox; const AName: string);
     procedure SaveSettings;
     procedure ConnectClick(Sender: TObject);
+    procedure DoConnect;
+    procedure RunTest;
+    procedure NextPort;
+    procedure MidiCheckClick(Sender: TObject; AIndex: Integer);
+    procedure RefreshChecks;
+    procedure ScaleChange(Sender: TObject);
+    procedure ApplyScale;
     procedure TimerTick(Sender: TObject);
     procedure ParamChange(Sender: TObject; AId: TMc303ParamId; APart, AValue: Integer);
     procedure NeedData(Sender: TObject; AFirst, ALast: TMc303ParamId; APart: Integer);
@@ -90,10 +100,14 @@ begin
   Editor.OnParamChange := @ParamChange;
   Editor.OnNeedData := @NeedData;
   Editor.OnNeedRange := @NeedRange;
+  Editor.OnMidiCheckClick := @MidiCheckClick;
   FillPorts;
   FTimer := TTimer.Create(Self);
   FTimer.Interval := 10;
   FTimer.OnTimer := @TimerTick;
+  if FScaleBox.ItemIndex < 0 then FScaleBox.ItemIndex := 0;
+  ApplyScale;
+  Editor.ShowMidiPage;                 // zonder verbinding is dit het scherm dat telt
   UpdateStatus;
 end;
 
@@ -123,27 +137,39 @@ begin
   FInBox := TComboBox.Create(Self);
   FInBox.Parent := FTopBar;
   FInBox.Style := csDropDownList;
-  FInBox.SetBounds(56, 6, 190, 24);
+  FInBox.SetBounds(56, 6, 150, 24);
 
   lLabel := TLabel.Create(Self);
   lLabel.Parent := FTopBar;
   lLabel.Caption := 'out';
-  lLabel.SetBounds(258, 11, 24, 16);
+  lLabel.SetBounds(214, 11, 24, 16);
 
   FOutBox := TComboBox.Create(Self);
   FOutBox.Parent := FTopBar;
   FOutBox.Style := csDropDownList;
-  FOutBox.SetBounds(286, 6, 190, 24);
+  FOutBox.SetBounds(242, 6, 150, 24);
 
   FConnect := TButton.Create(Self);
   FConnect.Parent := FTopBar;
   FConnect.Caption := 'Connect';
-  FConnect.SetBounds(488, 5, 80, 26);
+  FConnect.SetBounds(400, 5, 80, 26);
   FConnect.OnClick := @ConnectClick;
 
   FStatus := TLabel.Create(Self);
   FStatus.Parent := FTopBar;
-  FStatus.SetBounds(580, 11, 400, 16);
+  lLabel := TLabel.Create(Self);
+  lLabel.Parent := FTopBar;
+  lLabel.Caption := 'size';
+  lLabel.SetBounds(488, 11, 28, 16);
+
+  FScaleBox := TComboBox.Create(Self);
+  FScaleBox.Parent := FTopBar;
+  FScaleBox.Style := csDropDownList;
+  FScaleBox.Items.CommaText := '100%,85%,70%';
+  FScaleBox.SetBounds(518, 6, 64, 24);
+  FScaleBox.OnChange := @ScaleChange;
+
+  FStatus.SetBounds(594, 11, 300, 16);
 
   FLog := TMemo.Create(Self);
   FLog.Parent := Self;
@@ -193,6 +219,7 @@ begin
   try
     SelectSaved(FInBox, lIni.ReadString('midi', 'in', ''));
     SelectSaved(FOutBox, lIni.ReadString('midi', 'out', ''));
+    FScaleBox.ItemIndex := lIni.ReadInteger('view', 'size', 0);
   finally
     lIni.Free;
   end;
@@ -209,6 +236,7 @@ begin
     try
       if FInBox.ItemIndex >= 0 then lIni.WriteString('midi', 'in', FInBox.Text);
       if FOutBox.ItemIndex >= 0 then lIni.WriteString('midi', 'out', FOutBox.Text);
+      if FScaleBox.ItemIndex >= 0 then lIni.WriteInteger('view', 'size', FScaleBox.ItemIndex);
     finally
       lIni.Free;
     end;
@@ -225,23 +253,118 @@ begin
     FConnect.Caption := 'Connect';
   end
   else
-  begin
-    if (FInBox.ItemIndex < 0) or (FOutBox.ItemIndex < 0) then
-    begin
-      UpdateStatus;
-      Exit;
-    end;
-    if FChannel.Open(StripPortIndex(FInBox.Text), StripPortIndex(FOutBox.Text)) then
-    begin
-      FConnect.Caption := 'Disconnect';
-      SaveSettings;
-      FChannel.ResetAnswer;
-      FChannel.RequestIdentity;
-      RequestAll;
-      Editor.RequestVisible;
-    end;
-  end;
+    DoConnect;
   UpdateStatus;
+  RefreshChecks;
+end;
+
+{ Opent de gekozen poorten en vraagt wat de MC-303 nu heeft. }
+procedure TMainForm.DoConnect;
+begin
+  if (FInBox.ItemIndex < 0) or (FOutBox.ItemIndex < 0) then
+    Exit;
+  if FChannel.Open(StripPortIndex(FInBox.Text), StripPortIndex(FOutBox.Text)) then
+  begin
+    FConnect.Caption := 'Disconnect';
+    SaveSettings;
+    FChannel.ResetAnswer;
+    FChannel.RequestIdentity;
+    RequestAll;
+    Editor.RequestVisible;
+    FTestUntil := GetTickCount64 + 2000;
+  end;
+end;
+
+{ De test van de MIDI-pagina: nog eens vragen of de MC-303 antwoordt (Identity Request en een
+  systeemparameter). Het antwoord zet de regels op "klopt". }
+procedure TMainForm.RunTest;
+var
+  lId: TMc303ParamId;
+begin
+  if not FChannel.Connected then
+  begin
+    DoConnect;
+    Exit;
+  end;
+  FChannel.ResetAnswer;
+  FChannel.RequestIdentity;
+  for lId := Low(TMc303ParamId) to High(TMc303ParamId) do
+    if Mc303Params[lId].Scope = msSystem then
+    begin
+      FChannel.RequestData(Mc303Addr(lId), 1);
+      Break;
+    end;
+  FTestUntil := GetTickCount64 + 2000;
+end;
+
+{ Een klik op de poortregel: de volgende poort van de lijst (als er meer zijn) en opnieuw verbinden. }
+procedure TMainForm.NextPort;
+begin
+  if FChannel.Connected then
+    FChannel.Close;
+  if FInBox.Items.Count > 0 then
+    FInBox.ItemIndex := (FInBox.ItemIndex + 1) mod FInBox.Items.Count;
+  if FOutBox.Items.Count > 0 then
+    FOutBox.ItemIndex := (FOutBox.ItemIndex + 1) mod FOutBox.Items.Count;
+  FConnect.Caption := 'Connect';
+  DoConnect;
+end;
+
+procedure TMainForm.MidiCheckClick(Sender: TObject; AIndex: Integer);
+begin
+  if AIndex = MIDI_CHECK_PORT then
+  begin
+    if FChannel.Connected then
+      NextPort
+    else
+      DoConnect;
+  end
+  else
+    RunTest;
+  UpdateStatus;
+  RefreshChecks;
+end;
+
+{ Zet de stand van de verbinding als regels op de MIDI-pagina (de pagina tekent alleen opnieuw als er
+  iets veranderd is). }
+procedure TMainForm.RefreshChecks;
+var
+  lStatus: TMidiStatus;
+  lModel: TBytes;
+begin
+  lStatus.InName := StripPortIndex(FInBox.Text);
+  lStatus.OutName := StripPortIndex(FOutBox.Text);
+  lStatus.Connected := FChannel.Connected;
+  lStatus.TxCount := FChannel.TxCount;
+  lStatus.RxCount := FChannel.RxCount;
+  lStatus.Answered := FChannel.Answered;
+  lStatus.Testing := FChannel.Connected and (not FChannel.Answered) and (GetTickCount64 < FTestUntil);
+  lStatus.DeviceId := FChannel.DeviceId;
+  lModel := FChannel.Profile.ModelId;
+  if Length(lModel) > 0 then
+    lStatus.ModelId := lModel[High(lModel)]
+  else
+    lStatus.ModelId := 0;
+  lStatus.Error := FChannel.LastError;
+  Editor.SetMidiChecks(BuildMidiChecks(lStatus));
+end;
+
+{ De grootte van het scherm: 100%, 85% of 70% van het ontwerp. }
+procedure TMainForm.ScaleChange(Sender: TObject);
+begin
+  ApplyScale;
+  SaveSettings;
+end;
+
+procedure TMainForm.ApplyScale;
+const
+  cPercent: array[0..2] of Integer = (100, 85, 70);
+begin
+  if (FScaleBox.ItemIndex < 0) or (FScaleBox.ItemIndex > High(cPercent)) then
+    Exit;
+  Editor.SetScale(cPercent[FScaleBox.ItemIndex]);
+  ClientWidth := Editor.ScaledWidth;
+  ClientHeight := FTopBar.Height + Editor.ScaledHeight + FLog.Height;
 end;
 
 { Vraagt alle bekende parameters op, zodat de knoppen gaan staan zoals de MC-303 staat. De
@@ -314,6 +437,11 @@ end;
 procedure TMainForm.TimerTick(Sender: TObject);
 begin
   FChannel.Poll(GetTickCount64);
+  if GetTickCount64 >= FNextChecks then
+  begin
+    FNextChecks := GetTickCount64 + 150;
+    RefreshChecks;
+  end;
   UpdateStatus;
 end;
 
@@ -328,7 +456,6 @@ begin
       lText := lText + ', MC-303 answers'
     else
       lText := lText + ', no answer yet';
-    lText := lText + Format('  (TX %d, RX %d)', [FChannel.TxCount, FChannel.RxCount]);
   end
   else if FChannel.LastError <> '' then
     lText := 'not connected: ' + FChannel.LastError

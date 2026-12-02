@@ -28,6 +28,9 @@ type
     FNextChecks: Int64;                  // wanneer de regels van de MIDI-pagina weer bijgewerkt worden
     FStatus: TLabel;
     FLog: TMemo;
+    FLogPanel: TPanel;                   // de balk "MIDI log" met daaronder het logvenster
+    FLogBar: TPanel;
+    FLogOpen: Boolean;
     procedure BuildControls;
     procedure FillPorts;
     procedure SelectSaved(ABox: TComboBox; const AName: string);
@@ -40,6 +43,9 @@ type
     procedure RefreshChecks;
     procedure ScaleChange(Sender: TObject);
     procedure ApplyScale;
+    procedure FitWindow;
+    procedure LogBarClick(Sender: TObject);
+    procedure SetLogOpen(AValue: Boolean);
     procedure TimerTick(Sender: TObject);
     procedure ParamChange(Sender: TObject; AId: TMc303ParamId; APart, AValue: Integer);
     procedure NeedData(Sender: TObject; AFirst, ALast: TMc303ParamId; APart: Integer);
@@ -63,6 +69,8 @@ implementation
 
 const
   cMaxLogLines = 300;
+  cLogBarHeight = 18;                  // de balk boven het log
+  cLogHeight = 110;                    // het logvenster zelf als het open is
 
 { "Steinberg UR22-1 0" -> "Steinberg UR22-1": Windows zet een volgnummer achter de poortnaam, dat
   kan bij een andere aansluiting veranderen. }
@@ -171,14 +179,28 @@ begin
 
   FStatus.SetBounds(594, 11, 300, 16);
 
+  // het logvenster, met een balk erboven om het in en uit te klappen
+  FLogPanel := TPanel.Create(Self);
+  FLogPanel.Parent := Self;
+  FLogPanel.Align := alBottom;
+  FLogPanel.BevelOuter := bvNone;
+  FLogBar := TPanel.Create(Self);
+  FLogBar.Parent := FLogPanel;
+  FLogBar.Align := alTop;
+  FLogBar.Height := cLogBarHeight;
+  FLogBar.BevelOuter := bvNone;
+  FLogBar.Alignment := taLeftJustify;
+  FLogBar.Cursor := crHandPoint;
+  FLogBar.OnClick := @LogBarClick;
   FLog := TMemo.Create(Self);
-  FLog.Parent := Self;
-  FLog.Align := alBottom;
-  FLog.Height := 110;
+  FLog.Parent := FLogPanel;
+  FLog.Align := alClient;
   FLog.ReadOnly := True;
   FLog.ScrollBars := ssVertical;
   FLog.Font.Name := 'Courier New';
   FLog.Font.Size := 8;
+  FLogOpen := True;
+  SetLogOpen(True);
 end;
 
 function TMainForm.IniName: string;
@@ -220,6 +242,7 @@ begin
     SelectSaved(FInBox, lIni.ReadString('midi', 'in', ''));
     SelectSaved(FOutBox, lIni.ReadString('midi', 'out', ''));
     FScaleBox.ItemIndex := lIni.ReadInteger('view', 'size', 0);
+    SetLogOpen(lIni.ReadBool('view', 'log', True));
   finally
     lIni.Free;
   end;
@@ -237,6 +260,7 @@ begin
       if FInBox.ItemIndex >= 0 then lIni.WriteString('midi', 'in', FInBox.Text);
       if FOutBox.ItemIndex >= 0 then lIni.WriteString('midi', 'out', FOutBox.Text);
       if FScaleBox.ItemIndex >= 0 then lIni.WriteInteger('view', 'size', FScaleBox.ItemIndex);
+      lIni.WriteBool('view', 'log', FLogOpen);
     finally
       lIni.Free;
     end;
@@ -356,6 +380,37 @@ begin
   SaveSettings;
 end;
 
+{ Zet het venster op de maat van het scherm, de bovenbalk en het log (open of dicht). }
+procedure TMainForm.FitWindow;
+begin
+  ClientWidth := Editor.ScaledWidth;
+  ClientHeight := FTopBar.Height + Editor.ScaledHeight + FLogPanel.Height;
+end;
+
+{ Het log in- of uitklappen: de balk blijft staan, het venster wordt even hoger of lager. }
+procedure TMainForm.SetLogOpen(AValue: Boolean);
+begin
+  FLogOpen := AValue;
+  FLog.Visible := AValue;
+  if AValue then
+  begin
+    FLogPanel.Height := cLogBarHeight + cLogHeight;
+    FLogBar.Caption := '  - MIDI log (click to hide)';
+  end
+  else
+  begin
+    FLogPanel.Height := cLogBarHeight;
+    FLogBar.Caption := '  + MIDI log (click to show)';
+  end;
+  FitWindow;
+end;
+
+procedure TMainForm.LogBarClick(Sender: TObject);
+begin
+  SetLogOpen(not FLogOpen);
+  SaveSettings;
+end;
+
 procedure TMainForm.ApplyScale;
 const
   cPercent: array[0..2] of Integer = (100, 85, 70);
@@ -363,8 +418,7 @@ begin
   if (FScaleBox.ItemIndex < 0) or (FScaleBox.ItemIndex > High(cPercent)) then
     Exit;
   Editor.SetScale(cPercent[FScaleBox.ItemIndex]);
-  ClientWidth := Editor.ScaledWidth;
-  ClientHeight := FTopBar.Height + Editor.ScaledHeight + FLog.Height;
+  FitWindow;
 end;
 
 { Vraagt alle bekende parameters op, zodat de knoppen gaan staan zoals de MC-303 staat. De

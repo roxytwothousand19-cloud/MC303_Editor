@@ -53,6 +53,8 @@ current values, so the knobs go to where the unit is. Turning a knob sends the v
 (only the last value per parameter is sent while you drag, with at least 40 ms between messages),
 and a value the MC-303 sends is shown on the knob without being sent back. The box at the bottom
 shows every message sent (TX) and received (RX) in hex, which helps when something does not answer.
+Click the "MIDI log" bar above it to hide the box (the window gets lower) or show it again; the
+choice is remembered in `MC303.ini`.
 
 Hold the mouse over a knob, fader, switch, display or instrument box and the value display at the top
 shows its name and current value, without changing anything (when the mouse leaves, it shows the last

@@ -28,7 +28,7 @@ unit uMc303Frame;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Buttons, Graphics, uKnob, uKnobPaint, uSegDisplay,
+  Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Graphics, uGlassButton, uKnob, uKnobPaint, uSegDisplay,
   uMc303Sysex, uMc303Tones, uMc303Registry, uMc303Page, uMc303PageEffects, uMc303PageMixer1,
   uMc303PageMixer2, uMc303PageLfo, uMc303PageDrum, uMc303PageMidi, uMc303MidiChecks, uMc303Scale;
 
@@ -47,7 +47,7 @@ type
     FPinnedValue: Integer;
     FMixer1: TMixer1Page;
     FPageKnob: TKnob;
-    FTabs: array[0..5] of TSpeedButton;          // dezelfde keuze als de paginaknop, als tabbladen
+    FTabs: array[0..5] of TGlassButton;          // dezelfde keuze als de paginaknop, als tabbladen
     FValueName: TLabel;
     FValueDisplay: TSegDisplay;
     FOnParamChange: TMc303ParamEvent;
@@ -189,9 +189,9 @@ var
 begin
   for i := Low(FTabs) to High(FTabs) do
   begin
-    FTabs[i] := TSpeedButton.Create(Self);
+    FTabs[i] := TGlassButton.Create(Self);
     FTabs[i].Parent := FHeader;
-    FTabs[i].SetBounds(16 + i * 96, 4, 94, 24);
+    FTabs[i].SetBounds(16 + i * 96, 2, 94, 30);
     FTabs[i].GroupIndex := 77;
     FTabs[i].AllowAllUp := False;
     FTabs[i].Caption := FPageKnob.Labels[i];
@@ -203,7 +203,7 @@ end;
 
 procedure TMc303Frame.TabClick(Sender: TObject);
 begin
-  FPageKnob.Value := (Sender as TSpeedButton).Tag;     // meldt PageChange via OnChange
+  FPageKnob.Value := (Sender as TGlassButton).Tag;     // meldt PageChange via OnChange
 end;
 
 procedure TMc303Frame.PageChange(Sender: TObject);

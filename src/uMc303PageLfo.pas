@@ -18,14 +18,14 @@ unit uMc303PageLfo;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, StdCtrls, Buttons, Graphics, uKnob, uKnobPaint, uEnvelopeView,
+  Classes, SysUtils, Forms, Controls, StdCtrls, Graphics, uGlassButton, uKnob, uKnobPaint, uEnvelopeView,
   uMc303Sysex, uMc303Registry, uMc303Page;
 
 type
   TLfoPage = class(TMc303Page)
   private
     FPart: Integer;
-    FButtons: array[1..MC303_PARTS] of TSpeedButton;
+    FButtons: array[1..MC303_PARTS] of TGlassButton;
     FWave: Integer;                             // plek van de golfvorm in het register
     FCell: array[TMc303Source, TMc303Ctl] of Integer;
     FAdsr: array[0..2] of Integer;              // attack, decay, release
@@ -69,25 +69,25 @@ const
   cSourceText: array[TMc303Source] of string = ('mod', 'bend', 'CAf', 'PAf', 'CC1', 'CC2');
   cCol0 = 92;                        // de eerste kolom van de tabel en de afstand tussen kolommen
   cColStep = 74;
-  cRow0 = 150;                       // de eerste rij van de tabel en de afstand tussen rijen
+  cRow0 = 172;                       // de eerste rij van de tabel en de afstand tussen rijen
   cRowStep = 44;
   cCell = 24;
 var
   lPart, i, lRow, lCol: Integer;
   lSource: TMc303Source;
   lCtl: TMc303Ctl;
-  lButton: TSpeedButton;
+  lButton: TGlassButton;
 begin
   FPart := 1;
   with Registry do
   begin
     // de part
-    AddLabel(8, 8, 40, 'part', True, taLeftJustify);
+    AddLabel(52, 4, 31 * MC303_PARTS, 'part', True, taCenter);
     for lPart := 1 to MC303_PARTS do
     begin
-      lButton := TSpeedButton.Create(Self);
+      lButton := TGlassButton.Create(Self);
       lButton.Parent := Self;
-      lButton.SetBounds(52 + (lPart - 1) * 32, 4, 30, 24);
+      lButton.SetBounds(52 + (lPart - 1) * 32, 22, 30, 30);
       lButton.GroupIndex := 1;
       lButton.AllowAllUp := False;
       lButton.Down := (lPart = 1);
@@ -98,21 +98,21 @@ begin
     end;
 
     // golfvorm, attack/decay/release en de tekening van de omhullende
-    AddLabel(16, 36, 170, 'wave form', True, taCenter);
-    FWave := CreateKnob(mpLfoWaveform, FPart, 16, 52, 170, 58, ksSelector,
+    AddLabel(16, 58, 170, 'wave form', True, taCenter);
+    FWave := CreateKnob(mpLfoWaveform, FPart, 16, 74, 170, 58, ksSelector,
       ['Sine', 'Random1', 'Random2', 'Square', 'Saw', 'Triangle']).Tag;
     for i := 0 to 2 do
-      FAdsr[i] := AddDial(cAdsrId[i], FPart, 430 + i * 66, 64, cAdsrText[i]);
+      FAdsr[i] := AddDial(cAdsrId[i], FPart, 430 + i * 66, 86, cAdsrText[i]);
     FEnv := TEnvelopeView.Create(Self);
     FEnv.Parent := Self;
-    FEnv.SetBounds(672, 40, 200, 66);
+    FEnv.SetBounds(672, 62, 200, 66);
 
     // de tabel: kolomkoppen
-    AddLabel(cCol0 - 6, 114, 3 * cColStep - 20, 'controller', True, taCenter);
-    AddLabel(cCol0 + 3 * cColStep - 6, 114, 4 * cColStep - 20, 'LFO 1', True, taCenter);
-    AddLabel(cCol0 + 7 * cColStep - 6, 114, 4 * cColStep - 20, 'LFO 2', True, taCenter);
+    AddLabel(cCol0 - 6, 136, 3 * cColStep - 20, 'controller', True, taCenter);
+    AddLabel(cCol0 + 3 * cColStep - 6, 136, 4 * cColStep - 20, 'LFO 1', True, taCenter);
+    AddLabel(cCol0 + 7 * cColStep - 6, 136, 4 * cColStep - 20, 'LFO 2', True, taCenter);
     for lCol := 0 to Ord(High(TMc303Ctl)) do
-      AddLabel(cCol0 + lCol * cColStep - 18, 130, cCell + 36, cCtlText[TMc303Ctl(lCol)], False,
+      AddLabel(cCol0 + lCol * cColStep - 18, 152, cCell + 36, cCtlText[TMc303Ctl(lCol)], False,
         taCenter, 7);
 
     // de tabel: een rij per bron
@@ -157,7 +157,7 @@ end;
 
 procedure TLfoPage.PartClick(Sender: TObject);
 begin
-  SelectPart((Sender as TSpeedButton).Tag);
+  SelectPart((Sender as TGlassButton).Tag);
   RequestData;
 end;
 

@@ -105,6 +105,10 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
+        <Filename Value="src\uGlassButton.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
         <Filename Value="src\uMc303Sysex.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>

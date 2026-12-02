@@ -9,7 +9,7 @@ program TestFrame;
   daarna ..\.build\TestFrame.exe. Het opent even een venster. }
 
 uses
-  Interfaces, Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Buttons, uKnob, uFader, uMc303Sysex,
+  Interfaces, Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, uGlassButton, uKnob, uFader, uMc303Sysex,
   uMc303Tones, uMc303Registry, uMc303Frame, uMc303PageMidi, uMc303MidiChecks, uMc303Scale, uMc303Page, uMc303PageMixer1, uMc303PageLfo,
   uMc303PageDrum, uSegDisplay, Graphics;
 
@@ -155,7 +155,7 @@ var
   lFrame: TMc303Frame;
   lSink: TSink;
   lPage: TKnob;
-  lButton: TSpeedButton;
+  lButton: TGlassButton;
   lView: TMidiCheckView;
   lStatus: TMidiStatus;
   lKnob: TKnob;
@@ -297,8 +297,8 @@ begin
   // een ander part kiezen: de cellen koppelen om en het nieuwe part wordt opgevraagd
   lButton := nil;
   for i := 0 to gAll.Count - 1 do
-    if (TObject(gAll[i]) is TSpeedButton) and (TSpeedButton(gAll[i]).Caption = '2') then
-      lButton := TSpeedButton(gAll[i]);
+    if (TObject(gAll[i]) is TGlassButton) and (TGlassButton(gAll[i]).Caption = '2') then
+      lButton := TGlassButton(gAll[i]);
   Check('de partknop 2 bestaat', 'True', BoolToStr(lButton <> nil, True));
   lSink.Needs := 0;
   lButton.Click;
@@ -309,8 +309,8 @@ begin
   Check('een nieuw part laat de waarde van part 1 niet zien', '64', KnobValue('PAf LFO1 Rate Control', 1));
   lButton := nil;
   for i := 0 to gAll.Count - 1 do
-    if (TObject(gAll[i]) is TSpeedButton) and (TSpeedButton(gAll[i]).Caption = '1') then
-      lButton := TSpeedButton(gAll[i]);
+    if (TObject(gAll[i]) is TGlassButton) and (TGlassButton(gAll[i]).Caption = '1') then
+      lButton := TGlassButton(gAll[i]);
   lButton.Click;
   Check('terug naar part 1: zijn BEND pitch', '68', KnobValue('BEND Pitch Control', 1));
   Check('...en zijn aangepaste PAf-cel', '100', KnobValue('PAf LFO1 Rate Control', 1));
@@ -426,8 +426,8 @@ begin
   // de tabbladen volgen de paginaknop en andersom
   lButton := nil;
   for i := 0 to gAll.Count - 1 do
-    if (TObject(gAll[i]) is TSpeedButton) and (TSpeedButton(gAll[i]).Caption = 'drum setup') then
-      lButton := TSpeedButton(gAll[i]);
+    if (TObject(gAll[i]) is TGlassButton) and (TGlassButton(gAll[i]).Caption = 'drum setup') then
+      lButton := TGlassButton(gAll[i]);
   Check('het tabblad "drum setup" bestaat', 'True', BoolToStr(lButton <> nil, True));
   Check('begint met sys-effects open', 'False', BoolToStr(lButton.Down, True));
   lButton.Click;
@@ -436,14 +436,14 @@ begin
   lPage.Value := 2;
   lButton := nil;
   for i := 0 to gAll.Count - 1 do
-    if (TObject(gAll[i]) is TSpeedButton) and (TSpeedButton(gAll[i]).Caption = 'mixer setup 2') then
-      lButton := TSpeedButton(gAll[i]);
+    if (TObject(gAll[i]) is TGlassButton) and (TGlassButton(gAll[i]).Caption = 'mixer setup 2') then
+      lButton := TGlassButton(gAll[i]);
   Check('de paginaknop verzet het tabblad', 'True', BoolToStr(lButton.Down, True));
   lFrame.ShowMidiPage;
   lButton := nil;
   for i := 0 to gAll.Count - 1 do
-    if (TObject(gAll[i]) is TSpeedButton) and (TSpeedButton(gAll[i]).Caption = 'MIDI setup') then
-      lButton := TSpeedButton(gAll[i]);
+    if (TObject(gAll[i]) is TGlassButton) and (TGlassButton(gAll[i]).Caption = 'MIDI setup') then
+      lButton := TGlassButton(gAll[i]);
   Check('ShowMidiPage zet het MIDI-tabblad', 'True', BoolToStr(lButton.Down, True));
   lPage.Value := 0;
 

@@ -11,7 +11,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, IniFiles,
-  uMc303Frame, uMc303Sysex, uMc303MidiChecks, uRolandSysEx, uRolandChannel;
+  uGlassButton, uMc303Registry, uMc303Frame, uMc303Sysex, uMc303MidiChecks, uRolandSysEx, uRolandChannel;
 
 type
   TMainForm = class(TForm)
@@ -22,7 +22,7 @@ type
     FTopBar: TPanel;
     FInBox: TComboBox;
     FOutBox: TComboBox;
-    FConnect: TButton;
+    FConnect: TGlassButton;
     FScaleBox: TComboBox;
     FTestUntil: Int64;                   // tot dit moment (ms) heet de MIDI-test "bezig"
     FNextChecks: Int64;                  // wanneer de regels van de MIDI-pagina weer bijgewerkt worden
@@ -30,6 +30,7 @@ type
     FLog: TMemo;
     FLogPanel: TPanel;                   // de balk "MIDI log" met daaronder het logvenster
     FLogBar: TPanel;
+    FLogButton: TGlassButton;
     FLogOpen: Boolean;
     procedure BuildControls;
     procedure FillPorts;
@@ -69,7 +70,7 @@ implementation
 
 const
   cMaxLogLines = 300;
-  cLogBarHeight = 18;                  // de balk boven het log
+  cLogBarHeight = 34;                  // de balk boven het log
   cLogHeight = 110;                    // het logvenster zelf als het open is
 
 { "Steinberg UR22-1 0" -> "Steinberg UR22-1": Windows zet een volgnummer achter de poortnaam, dat
@@ -136,6 +137,8 @@ begin
   FTopBar.Align := alTop;
   FTopBar.Height := 36;
   FTopBar.BevelOuter := bvNone;
+  FTopBar.ParentColor := False;
+  FTopBar.Color := cPanelGrey;
 
   lLabel := TLabel.Create(Self);
   lLabel.Parent := FTopBar;
@@ -157,10 +160,10 @@ begin
   FOutBox.Style := csDropDownList;
   FOutBox.SetBounds(242, 6, 150, 24);
 
-  FConnect := TButton.Create(Self);
+  FConnect := TGlassButton.Create(Self);
   FConnect.Parent := FTopBar;
   FConnect.Caption := 'Connect';
-  FConnect.SetBounds(400, 5, 80, 26);
+  FConnect.SetBounds(400, 3, 80, 30);
   FConnect.OnClick := @ConnectClick;
 
   FStatus := TLabel.Create(Self);
@@ -189,9 +192,16 @@ begin
   FLogBar.Align := alTop;
   FLogBar.Height := cLogBarHeight;
   FLogBar.BevelOuter := bvNone;
-  FLogBar.Alignment := taLeftJustify;
-  FLogBar.Cursor := crHandPoint;
-  FLogBar.OnClick := @LogBarClick;
+  FLogBar.ParentColor := False;
+  FLogBar.Color := cPanelGrey;
+  FLogButton := TGlassButton.Create(Self);
+  FLogButton.Parent := FLogBar;
+  FLogButton.SetBounds(8, 2, 110, 30);
+  FLogButton.Caption := 'MIDI log';
+  FLogButton.AutoToggle := True;
+  FLogButton.Hint := 'Show or hide the log of MIDI messages';
+  FLogButton.ShowHint := True;
+  FLogButton.OnClick := @LogBarClick;
   FLog := TMemo.Create(Self);
   FLog.Parent := FLogPanel;
   FLog.Align := alClient;
@@ -392,22 +402,21 @@ procedure TMainForm.SetLogOpen(AValue: Boolean);
 begin
   FLogOpen := AValue;
   FLog.Visible := AValue;
+  FLogButton.Down := AValue;
   if AValue then
   begin
     FLogPanel.Height := cLogBarHeight + cLogHeight;
-    FLogBar.Caption := '  - MIDI log (click to hide)';
   end
   else
   begin
     FLogPanel.Height := cLogBarHeight;
-    FLogBar.Caption := '  + MIDI log (click to show)';
   end;
   FitWindow;
 end;
 
 procedure TMainForm.LogBarClick(Sender: TObject);
 begin
-  SetLogOpen(not FLogOpen);
+  SetLogOpen(FLogButton.Down);                 // de knop heeft zichzelf al gewisseld
   SaveSettings;
 end;
 
@@ -517,6 +526,7 @@ begin
     lText := 'not connected';
   if FStatus.Caption <> lText then
     FStatus.Caption := lText;
+  FConnect.Down := FChannel.Connected;             // het ledje brandt als er verbonden is
 end;
 
 end.

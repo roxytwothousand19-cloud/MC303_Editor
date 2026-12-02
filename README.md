@@ -83,7 +83,7 @@ The tabs at the top (or the knob at the top right, which stays in step with them
   bytes. The fine pitch offset is sent as two nibbles (half bytes) as the MC-303 wants: value =
   high nibble * 16 + low nibble, so 80H (`08 00`) is 0 Hz. The note range is shown as MIDI note
   numbers.
-- **LFO/ADSR**: one part at a time (the buttons 1-16 at the top pick the part). Per part the LFO wave
+- **LFO/ADSR**: one part at a time (the buttons 1-16 under the "part" caption pick the part). Per part the LFO wave
   form, attack, decay and release with a drawing of the envelope, and a matrix of all six controller
   sources (mod, bend, CAf, PAf, CC1, CC2) as rows with 11 values each as columns: pitch, TVF cutoff and
   amplitude, and per LFO (1 and 2) the rate, pitch depth, TVF depth and TVA depth. Everything is in
@@ -148,6 +148,17 @@ with `Registry.AddKnob`, `CreateKnob`, `CreateFader`, `CreateSwitch` and `AddLab
 `TMc303Frame.Create`. A host that wants only some pages creates them itself (`TXxxPage.Create`, set
 `Parent`, call `Setup` with a `TMc303Registry`, and hook up the registry's `OnUserChange`, `OnNeedData`
 and `OnNeedRange`).
+
+## Buttons
+
+`src\uGlassButton.pas` is the button (`TGlassButton`) used for the page tabs, the part buttons 1-16 on
+the LFO page, Connect and the MIDI log. It has the shape of the buttons of the VSR-880 software, but is
+white translucent glass (the panel shows through) with a small LED on top that burns red when the button
+is on (`Down`) and is dark red when it is off; the caption is under the LED. A plain button follows what
+the code puts in `Down` (Connect: lit while connected), `AutoToggle` makes a click switch it (the MIDI
+log), and buttons with the same `GroupIndex` and parent are a group of which one is on (tabs, parts). The
+API follows `TSpeedButton` (`Caption`, `Down`, `GroupIndex`, `AllowAllUp`, `OnClick`, `Click`). It is not
+a registered component; create it in code.
 
 ## Scaling
 

@@ -103,11 +103,38 @@ The SysEx and the connection come from the shared repository (`uRolandSysEx`, `u
 editor screen itself does not open any MIDI port (`TMc303Frame`), so a host such as the VSR-880
 software can give it its own connection.
 
+## Structure of the screen
+
+`TMc303Frame` (`src\uMc303Frame.pas`) is only the shell: the header (title, the display with the last
+changed value, the page knob) and the passing on of messages. Each page is a frame of its own in a
+unit of its own, so a page can be built, tested and loaded in a host without the rest:
+
+| Page | Unit | Frame |
+|---|---|---|
+| sys-effects | `uMc303PageEffects` | `TEffectsPage` |
+| mixer setup 1 | `uMc303PageMixer1` | `TMixer1Page` |
+| mixer setup 2 | `uMc303PageMixer2` | `TMixer2Page` |
+| LFO/ADSR | `uMc303PageLfo` | `TLfoPage` |
+| drum setup | `uMc303PageDrum` | `TDrumPage` |
+
+All pages inherit from `TMc303Page` (`uMc303Page`), which has `Build` (put the controls down),
+`Activate` (the page is shown), `RequestData` (ask the unit for what is in view) and `ValuesChanged`
+(a value changed somewhere). They share one `TMc303Registry` (`uMc303Registry`): it remembers for every
+knob, fader, switch or display which parameter and which part it shows, and a copy of every value we
+know. That is what lets a parameter that sits on two pages (attack is on the mixer and the LFO page)
+stay equal on both, and lets the LFO and drum pages switch their knobs to another source, part or map.
+
+A new page: make a frame that inherits from `TMc303Page`, override `Build` and put the controls down
+with `Registry.AddKnob`, `CreateKnob`, `CreateFader`, `CreateSwitch` and `AddLabel`; add it in
+`TMc303Frame.Create`. A host that wants only some pages creates them itself (`TXxxPage.Create`, set
+`Parent`, call `Setup` with a `TMc303Registry`, and hook up the registry's `OnUserChange`, `OnNeedData`
+and `OnNeedRange`).
+
 ## Knobs
 
 `src\uKnob.pas` is a rotary knob (`TKnob`) in two forms, as in the old program: a round dial with a
 ring of ticks, and a selector with the names of its positions around it. It is not a registered
-component; create it in code (see `src\uMc303Frame.pas`). It is split in three layers, so the same
+component; create it in code (see `src\uMc303Registry.pas`). It is split in three layers, so the same
 logic can be used for FMX later:
 
 - `uKnobModel`: value, angle and how mouse, wheel and keys change the value (no drawing, no LCL).
@@ -163,6 +190,17 @@ fpc -Fu..\..\shared\rtmidi\rtmidi-dll -FE..\.build -FU..\.build ListMidiPorts.pa
 - `TestFaderModel` checks the fader's track and the conversion between value and handle position
   (lying and standing).
 - `ListMidiPorts` lists the MIDI ports through the shared RtMidi.
+
+`TestFrame` builds the whole screen without MIDI and checks the pages: values set with `SetParam` end
+up on the right controls (also the instrument names and rhythm parts), the same parameter on two pages
+stays equal, a page asks for the right data when you open it (the drum rows are built only the first time),
+the drum map and the LFO source switch the knobs, and a user change is reported. It opens a window for a
+moment (needs the LCL, so it is built with lazbuild):
+
+```
+lazbuild TestFrame.lpi
+..\.build\TestFrame.exe
+```
 
 `KnobSheet` draws knobs, LED displays and faders and saves them as a PNG, to check the looks without
 starting the editor:

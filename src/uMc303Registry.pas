@@ -1,0 +1,405 @@
+unit uMc303Registry;
+
+{$mode objfpc}{$H+}
+
+{ Het register van het scherm: van elke knop, fader, schakelaar of display onthoudt het welke parameter
+  en welk deel hij nu toont, en van elke waarde die we kennen een kopie. De pagina's (zie uMc303Page)
+  bouwen hun knoppen met de bouwfuncties hieronder en delen dit ene register.
+
+  Waarom een gedeeld register: dezelfde parameter kan op meer plaatsen staan (attack staat op de
+  mixerpagina en op de LFO-pagina); een verandering gaat naar al die plaatsen. En knoppen kunnen van
+  parameter of deel wisselen (LFO-pagina, drum-setup): Rebind. Een knop staat na het koppelen meteen
+  goed door de kopie in FCache.
+
+  Een "deel" is 0 voor een systeemparameter, 1..16 voor een part, en voor een drum-parameter de plek
+  (0..255) uit Mc303DrumSlot.
+
+  De bouwfuncties maken hun besturing met BuildOwner als eigenaar en BuildParent als ouder; een pagina
+  zet die voor ze bouwt. De getallen op de displays zijn de ruwe waarden van de MC-303 (0..127). }
+
+interface
+
+uses
+  Classes, SysUtils, Controls, StdCtrls, ExtCtrls, Graphics, uKnob, uKnobPaint, uSegDisplay,
+  uLedSwitch, uFader, uMc303Sysex, uMc303Tones;
+
+const
+  cPanelGrey = $A4A0A0;              // het grijs van het oude programma (BGR)
+
+type
+  { Een knop, fader of schakelaar is veranderd: AId is de parameter, APart het deel, AValue de
+    nieuwe waarde. }
+  TMc303ParamEvent = procedure(Sender: TObject; AId: TMc303ParamId; APart, AValue: Integer) of object;
+
+  { Het scherm wil de waarden van de parameters AFirst..ALast van deel APart van de MC-303 weten
+    (ze liggen naast elkaar, dus een opvraging volstaat). }
+  TMc303NeedEvent = procedure(Sender: TObject; AFirst, ALast: TMc303ParamId; APart: Integer) of object;
+
+  { Het scherm wil de drum-instelling AId voor ACount opeenvolgende noten vanaf plek ASlot weten
+    (de adressen van opeenvolgende noten liggen naast elkaar, dus een opvraging volstaat). }
+  TMc303NeedRangeEvent = procedure(Sender: TObject; AId: TMc303ParamId; ASlot, ACount: Integer) of object;
+
+  TBinding = record
+    Id: TMc303ParamId;
+    Part: Integer;
+    Knob: TKnob;
+    Fader: TFader;
+    Switch: TLedSwitch;
+    Display: TSegDisplay;
+    Box: TPanel;                                // de naam van het instrument (Tone Number)
+  end;
+
+  TMc303Registry = class
+  private
+    FBind: array of TBinding;
+    FCache: array[TMc303ParamId, 0..MC303_MAX_SLOT] of Integer;
+    FKnown: array[TMc303ParamId, 0..MC303_MAX_SLOT] of Boolean;
+    FBuildOwner: TComponent;
+    FBuildParent: TWinControl;
+    FOnUserChange: TMc303ParamEvent;
+    FOnNeedData: TMc303NeedEvent;
+    FOnNeedRange: TMc303NeedRangeEvent;
+    function GetBind(AIndex: Integer): TBinding;
+    function GetCount: Integer;
+    procedure KnobChange(Sender: TObject);
+    procedure SwitchChange(Sender: TObject);
+    procedure FaderChange(Sender: TObject);
+  public
+    constructor Create;
+
+    { ---- bouwen ---- }
+    { Waar de volgende bouwfuncties hun besturing neerzetten (eigenaar en ouder). }
+    property BuildOwner: TComponent read FBuildOwner write FBuildOwner;
+    property BuildParent: TWinControl read FBuildParent write FBuildParent;
+    function AddLabel(ALeft, ATop, AWidth: Integer; const ACaption: string; ABold: Boolean = True;
+      AAlignment: TAlignment = taCenter; ASize: Integer = 0): TLabel;
+    function NewBinding(AId: TMc303ParamId; APart: Integer; AKnob: TKnob; ASwitch: TLedSwitch;
+      ADisplay: TSegDisplay): Integer;
+    function CreateKnob(AId: TMc303ParamId; APart, ALeft, ATop, AWidth, AHeight: Integer;
+      AStyle: TKnobStyle; const ALabels: array of string): TKnob;
+    function CreateFader(AId: TMc303ParamId; APart, ALeft, ATop, AWidth, AHeight: Integer): TFader;
+    function CreateSwitch(AId: TMc303ParamId; APart, ALeft, ATop: Integer): TLedSwitch;
+    { Het lichtblauwe vakje met de naam van het instrument van een part (Tone Number). Een klik roept
+      AOnClick aan; Sender.Tag is de plek van het vakje in het register. }
+    function CreateToneBox(APart, ALeft, ATop, AWidth, AHeight: Integer;
+      AOnClick: TNotifyEvent): TPanel;
+    { Een systeemparameter-knop met een kopje erboven (en bij een ronde knop een display eronder). }
+    function AddKnob(AId: TMc303ParamId; ALeft, ATop: Integer; AStyle: TKnobStyle;
+      const ACaption: string; const ALabels: array of string; AWidth, AHeight: Integer): TKnob;
+    { Een kleine knop met een kopje erboven en een display eronder. Geeft de plek in het register. }
+    function AddDial(AId: TMc303ParamId; APart, ALeft, ATop: Integer;
+      const ACaption: string): Integer;
+
+    { ---- waarden ---- }
+    { De laatst bekende waarde (de standaardwaarde zolang we hem niet kennen). }
+    function CachedValue(AId: TMc303ParamId; APart: Integer): Integer;
+    { De naam van het instrument voor een toonwaarde; bij een ritmepart (Use For Rhythm Part is niet
+      uit) de naam van de ritmeset. }
+    function ToneCaption(APart, AValue: Integer): string;
+    { Een waarde die van de MC-303 komt: onthouden en laten zien op alles wat erbij hoort, zonder
+      OnUserChange. }
+    procedure SetValue(AId: TMc303ParamId; APart, AValue: Integer);
+    { Laat AValue zien op alles wat bij binding AIndex hoort, zonder dat het een verandering door
+      de gebruiker lijkt. }
+    procedure ShowOn(AIndex, AValue: Integer);
+    { Laat binding AIndex een andere parameter of een ander deel tonen: bereik, hint en waarde. }
+    procedure Rebind(AIndex: Integer; AId: TMc303ParamId; APart: Integer);
+    { De gebruiker heeft binding AIndex veranderd: onthouden, op de andere plekken laten zien en
+      OnUserChange melden. }
+    procedure ApplyValue(AIndex, AValue: Integer);
+    { De plek van het instrumentvakje van een part, of -1. }
+    function FindBox(APart: Integer): Integer;
+
+    { ---- vragen aan de MC-303 ---- }
+    procedure NeedData(AFirst, ALast: TMc303ParamId; APart: Integer);
+    procedure NeedRange(AId: TMc303ParamId; ASlot, ACount: Integer);
+
+    property Count: Integer read GetCount;
+    property Bind[AIndex: Integer]: TBinding read GetBind;
+    property OnUserChange: TMc303ParamEvent read FOnUserChange write FOnUserChange;
+    property OnNeedData: TMc303NeedEvent read FOnNeedData write FOnNeedData;
+    property OnNeedRange: TMc303NeedRangeEvent read FOnNeedRange write FOnNeedRange;
+  end;
+
+implementation
+
+constructor TMc303Registry.Create;
+var
+  lId: TMc303ParamId;
+  lPart: Integer;
+begin
+  inherited Create;
+  for lId := Low(TMc303ParamId) to High(TMc303ParamId) do
+    for lPart := 0 to MC303_MAX_SLOT do
+      FCache[lId, lPart] := Mc303Params[lId].Default;
+end;
+
+function TMc303Registry.GetBind(AIndex: Integer): TBinding;
+begin
+  Result := FBind[AIndex];
+end;
+
+function TMc303Registry.GetCount: Integer;
+begin
+  Result := Length(FBind);
+end;
+
+{ ---- bouwen ---- }
+
+function TMc303Registry.AddLabel(ALeft, ATop, AWidth: Integer; const ACaption: string; ABold: Boolean;
+  AAlignment: TAlignment; ASize: Integer): TLabel;
+begin
+  Result := TLabel.Create(FBuildOwner);
+  Result.Parent := FBuildParent;
+  Result.AutoSize := False;
+  Result.Alignment := AAlignment;
+  Result.Caption := ACaption;
+  Result.Font.Color := clWhite;
+  if ABold then
+    Result.Font.Style := [fsBold];
+  if ASize > 0 then
+    Result.Font.Size := ASize;
+  Result.SetBounds(ALeft, ATop, AWidth, 16);
+end;
+
+function TMc303Registry.NewBinding(AId: TMc303ParamId; APart: Integer; AKnob: TKnob;
+  ASwitch: TLedSwitch; ADisplay: TSegDisplay): Integer;
+begin
+  Result := Length(FBind);
+  SetLength(FBind, Result + 1);
+  FBind[Result].Id := AId;
+  FBind[Result].Part := APart;
+  FBind[Result].Knob := AKnob;
+  FBind[Result].Switch := ASwitch;
+  FBind[Result].Display := ADisplay;
+  if AKnob <> nil then AKnob.Tag := Result;
+  if ASwitch <> nil then ASwitch.Tag := Result;
+end;
+
+function TMc303Registry.CreateKnob(AId: TMc303ParamId; APart, ALeft, ATop, AWidth, AHeight: Integer;
+  AStyle: TKnobStyle; const ALabels: array of string): TKnob;
+var
+  i: Integer;
+begin
+  Result := TKnob.Create(FBuildOwner);
+  Result.Parent := FBuildParent;
+  Result.SetBounds(ALeft, ATop, AWidth, AHeight);
+  Result.Style := AStyle;
+  with Mc303Params[AId] do
+    Result.SetRange(Min, Max, Default);
+  for i := 0 to High(ALabels) do
+    Result.Labels.Add(ALabels[i]);
+  Result.Hint := Mc303Params[AId].Name;
+  Result.SetValueSilent(CachedValue(AId, APart));
+  NewBinding(AId, APart, Result, nil, nil);
+  Result.OnChange := @KnobChange;
+end;
+
+function TMc303Registry.CreateFader(AId: TMc303ParamId; APart, ALeft, ATop, AWidth,
+  AHeight: Integer): TFader;
+var
+  lIndex: Integer;
+begin
+  Result := TFader.Create(FBuildOwner);
+  Result.Parent := FBuildParent;
+  Result.SetBounds(ALeft, ATop, AWidth, AHeight);
+  with Mc303Params[AId] do
+    Result.SetRange(Min, Max, Default);
+  Result.Hint := Mc303Params[AId].Name;
+  Result.SetValueSilent(CachedValue(AId, APart));
+  lIndex := NewBinding(AId, APart, nil, nil, nil);
+  FBind[lIndex].Fader := Result;
+  Result.Tag := lIndex;
+  Result.OnChange := @FaderChange;
+end;
+
+function TMc303Registry.CreateSwitch(AId: TMc303ParamId; APart, ALeft, ATop: Integer): TLedSwitch;
+begin
+  Result := TLedSwitch.Create(FBuildOwner);
+  Result.Parent := FBuildParent;
+  Result.SetBounds(ALeft, ATop, 16, 11);
+  Result.Hint := Mc303Params[AId].Name;
+  Result.SetCheckedSilent(CachedValue(AId, APart) <> 0);
+  NewBinding(AId, APart, nil, Result, nil);
+  Result.OnChange := @SwitchChange;
+end;
+
+function TMc303Registry.CreateToneBox(APart, ALeft, ATop, AWidth, AHeight: Integer;
+  AOnClick: TNotifyEvent): TPanel;
+var
+  lIndex: Integer;
+begin
+  Result := TPanel.Create(FBuildOwner);
+  Result.Parent := FBuildParent;
+  Result.SetBounds(ALeft, ATop, AWidth, AHeight);
+  Result.BevelOuter := bvLowered;
+  Result.Alignment := taLeftJustify;
+  Result.ParentColor := False;
+  Result.Color := $F0C8A0;                       // het lichtblauw van het oude programma (BGR)
+  Result.ParentFont := False;
+  Result.Font.Size := 8;
+  Result.Cursor := crHandPoint;
+  Result.Hint := 'Click to choose the instrument';
+  lIndex := NewBinding(mpToneNumber, APart, nil, nil, nil);
+  FBind[lIndex].Box := Result;
+  Result.Tag := lIndex;
+  Result.OnClick := AOnClick;
+  Result.Caption := ToneCaption(APart, CachedValue(mpToneNumber, APart));
+end;
+
+function TMc303Registry.AddKnob(AId: TMc303ParamId; ALeft, ATop: Integer; AStyle: TKnobStyle;
+  const ACaption: string; const ALabels: array of string; AWidth, AHeight: Integer): TKnob;
+var
+  lDisplay: TSegDisplay;
+begin
+  Result := CreateKnob(AId, 0, ALeft, ATop, AWidth, AHeight, AStyle, ALabels);
+  AddLabel(ALeft, ATop - 18, AWidth, ACaption);
+  if AStyle = ksDial then
+  begin
+    // de waarde op een LED-display onder de knop (drie cijfers, zoals de 0-127 van de MC-303)
+    lDisplay := TSegDisplay.Create(FBuildOwner);
+    lDisplay.Parent := FBuildParent;
+    lDisplay.Digits := 3;
+    lDisplay.Left := ALeft + (AWidth - lDisplay.Width) div 2;
+    lDisplay.Top := ATop + AHeight + 4;
+    lDisplay.Value := Result.Value;
+    FBind[Result.Tag].Display := lDisplay;
+  end;
+end;
+
+function TMc303Registry.AddDial(AId: TMc303ParamId; APart, ALeft, ATop: Integer;
+  const ACaption: string): Integer;
+const
+  cDial = 30;
+  cCell = 64;
+var
+  lKnob: TKnob;
+  lDisplay: TSegDisplay;
+begin
+  AddLabel(ALeft - (cCell - cDial) div 2, ATop - 18, cCell, ACaption, True, taCenter, 8);
+  lKnob := CreateKnob(AId, APart, ALeft, ATop, cDial, cDial, ksDial, []);
+  Result := lKnob.Tag;
+  lDisplay := TSegDisplay.Create(FBuildOwner);
+  lDisplay.Parent := FBuildParent;
+  lDisplay.Digits := 3;
+  lDisplay.SetBounds(ALeft + (cDial - lDisplay.Width) div 2, ATop + cDial + 3, lDisplay.Width, 16);
+  lDisplay.Value := lKnob.Value;
+  FBind[Result].Display := lDisplay;
+end;
+
+{ ---- waarden ---- }
+
+function TMc303Registry.CachedValue(AId: TMc303ParamId; APart: Integer): Integer;
+begin
+  Result := FCache[AId, APart];                 // staat standaard op de standaardwaarde
+end;
+
+function TMc303Registry.ToneCaption(APart, AValue: Integer): string;
+begin
+  Result := Mc303ToneText(AValue, CachedValue(mpUseForRhythm, APart) <> 0);
+end;
+
+procedure TMc303Registry.ShowOn(AIndex, AValue: Integer);
+begin
+  with FBind[AIndex] do
+  begin
+    if Switch <> nil then
+      Switch.SetCheckedSilent(AValue <> 0);
+    if Box <> nil then
+      Box.Caption := ToneCaption(Part, AValue);
+    if Fader <> nil then
+      Fader.SetValueSilent(AValue);
+    if Knob <> nil then
+    begin
+      Knob.SetValueSilent(AValue);
+      if Display <> nil then
+        Display.Value := Knob.Value;
+    end;
+  end;
+end;
+
+procedure TMc303Registry.Rebind(AIndex: Integer; AId: TMc303ParamId; APart: Integer);
+begin
+  FBind[AIndex].Id := AId;
+  FBind[AIndex].Part := APart;
+  if FBind[AIndex].Knob <> nil then
+  begin
+    with Mc303Params[AId] do
+      FBind[AIndex].Knob.SetRange(Min, Max, Default);
+    FBind[AIndex].Knob.Hint := Mc303Params[AId].Name;
+  end;
+  ShowOn(AIndex, CachedValue(AId, APart));
+end;
+
+procedure TMc303Registry.SetValue(AId: TMc303ParamId; APart, AValue: Integer);
+var
+  i: Integer;
+begin
+  if (APart < 0) or (APart > MC303_MAX_SLOT) then Exit;
+  FCache[AId, APart] := AValue;
+  FKnown[AId, APart] := True;
+  for i := 0 to High(FBind) do
+    if (FBind[i].Id = AId) and (FBind[i].Part = APart) then
+      ShowOn(i, AValue);
+end;
+
+procedure TMc303Registry.ApplyValue(AIndex, AValue: Integer);
+var
+  i: Integer;
+  lId: TMc303ParamId;
+  lPart: Integer;
+begin
+  lId := FBind[AIndex].Id;
+  lPart := FBind[AIndex].Part;
+  FCache[lId, lPart] := AValue;
+  FKnown[lId, lPart] := True;
+  // dezelfde parameter op een andere plek (attack op de mixer- en op de LFO-pagina)
+  for i := 0 to High(FBind) do
+    if (i <> AIndex) and (FBind[i].Id = lId) and (FBind[i].Part = lPart) then
+      ShowOn(i, AValue);
+  if FBind[AIndex].Display <> nil then
+    FBind[AIndex].Display.Value := AValue;
+  if Assigned(FOnUserChange) then
+    FOnUserChange(Self, lId, lPart, AValue);
+end;
+
+function TMc303Registry.FindBox(APart: Integer): Integer;
+var
+  i: Integer;
+begin
+  for i := 0 to High(FBind) do
+    if (FBind[i].Box <> nil) and (FBind[i].Part = APart) then
+      Exit(i);
+  Result := -1;
+end;
+
+procedure TMc303Registry.KnobChange(Sender: TObject);
+begin
+  ApplyValue((Sender as TKnob).Tag, (Sender as TKnob).Value);
+end;
+
+procedure TMc303Registry.SwitchChange(Sender: TObject);
+begin
+  ApplyValue((Sender as TLedSwitch).Tag, Ord((Sender as TLedSwitch).Checked));
+end;
+
+procedure TMc303Registry.FaderChange(Sender: TObject);
+begin
+  ApplyValue((Sender as TFader).Tag, (Sender as TFader).Value);
+end;
+
+{ ---- vragen aan de MC-303 ---- }
+
+procedure TMc303Registry.NeedData(AFirst, ALast: TMc303ParamId; APart: Integer);
+begin
+  if Assigned(FOnNeedData) then
+    FOnNeedData(Self, AFirst, ALast, APart);
+end;
+
+procedure TMc303Registry.NeedRange(AId: TMc303ParamId; ASlot, ACount: Integer);
+begin
+  if Assigned(FOnNeedRange) then
+    FOnNeedRange(Self, AId, ASlot, ACount);
+end;
+
+end.

@@ -44,6 +44,52 @@
         <ResourceBaseClass Value="Frame"/>
       </Unit>
       <Unit>
+        <Filename Value="src\uMc303Registry.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src\uMc303Page.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="Mc303Page"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Frame"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src\uMc303PageEffects.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="EffectsPage"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Frame"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src\uMc303PageMixer1.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="Mixer1Page"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Frame"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src\uMc303PageMixer2.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="Mixer2Page"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Frame"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src\uMc303PageLfo.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="LfoPage"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Frame"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src\uMc303PageDrum.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="DrumPage"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Frame"/>
+      </Unit>
+      <Unit>
         <Filename Value="src\uMc303Sysex.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>

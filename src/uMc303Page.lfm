@@ -1,0 +1,11 @@
+object Mc303Page: TMc303Page
+  Left = 0
+  Height = 470
+  Top = 0
+  Width = 900
+  ClientHeight = 470
+  ClientWidth = 900
+  TabOrder = 0
+  DesignLeft = 0
+  DesignTop = 0
+end

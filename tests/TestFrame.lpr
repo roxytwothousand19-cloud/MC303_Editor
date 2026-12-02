@@ -1,0 +1,283 @@
+program TestFrame;
+
+{$mode objfpc}{$H+}
+
+{ Controleert het scherm (TMc303Frame) en zijn pagina's zonder MIDI: het bouwt het frame, zet waarden
+  met SetParam en kijkt wat de besturingen tonen, wisselt van pagina en kijkt wat er wordt opgevraagd, en
+  controleert dat dezelfde parameter op twee pagina's gelijk blijft. Dit vangt fouten in de opbouw van
+  de pagina's, het register en het koppelen op. Bouwen: lazbuild TestFrame.lpi (vanuit deze map);
+  daarna ..\.build\TestFrame.exe. Het opent even een venster. }
+
+uses
+  Interfaces, Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, uKnob, uFader, uMc303Sysex,
+  uMc303Tones, uMc303Registry, uMc303Frame;
+
+type
+  TSink = class
+    Params: Integer;
+    LastId: TMc303ParamId;
+    LastPart, LastValue: Integer;
+    Needs: Integer;
+    Ranges: Integer;
+    LastRangeCount: Integer;
+    LastRangeSlot: Integer;
+    procedure OnParam(Sender: TObject; AId: TMc303ParamId; APart, AValue: Integer);
+    procedure OnNeed(Sender: TObject; AFirst, ALast: TMc303ParamId; APart: Integer);
+    procedure OnRange(Sender: TObject; AId: TMc303ParamId; ASlot, ACount: Integer);
+  end;
+
+var
+  gAll: TList;
+  gChecks: Integer = 0;
+  gFails: Integer = 0;
+
+procedure TSink.OnParam(Sender: TObject; AId: TMc303ParamId; APart, AValue: Integer);
+begin
+  Inc(Params);
+  LastId := AId;
+  LastPart := APart;
+  LastValue := AValue;
+end;
+
+procedure TSink.OnNeed(Sender: TObject; AFirst, ALast: TMc303ParamId; APart: Integer);
+begin
+  Inc(Needs);
+end;
+
+procedure TSink.OnRange(Sender: TObject; AId: TMc303ParamId; ASlot, ACount: Integer);
+begin
+  Inc(Ranges);
+  LastRangeCount := ACount;
+  LastRangeSlot := ASlot;
+end;
+
+procedure Check(const AName, AExpected, AActual: string);
+begin
+  Inc(gChecks);
+  if AExpected <> AActual then
+  begin
+    Inc(gFails);
+    WriteLn('FOUT  ', AName);
+    WriteLn('  verwacht: ', AExpected);
+    WriteLn('  gekregen: ', AActual);
+  end;
+end;
+
+procedure Walk(AParent: TWinControl);
+var
+  i: Integer;
+begin
+  for i := 0 to AParent.ControlCount - 1 do
+  begin
+    gAll.Add(AParent.Controls[i]);
+    if AParent.Controls[i] is TWinControl then
+      Walk(TWinControl(AParent.Controls[i]));
+  end;
+end;
+
+procedure Refresh(AParent: TWinControl);
+begin
+  gAll.Clear;
+  Walk(AParent);
+end;
+
+{ De N-de knop (vanaf 1) met deze hint, of nil. }
+function KnobWith(const AHint: string; N: Integer): TKnob;
+var
+  i, lCount: Integer;
+begin
+  Result := nil;
+  lCount := 0;
+  for i := 0 to gAll.Count - 1 do
+    if (TObject(gAll[i]) is TKnob) and (TKnob(gAll[i]).Hint = AHint) then
+    begin
+      Inc(lCount);
+      if lCount = N then Exit(TKnob(gAll[i]));
+    end;
+end;
+
+function FaderWith(const AHint: string; N: Integer): TFader;
+var
+  i, lCount: Integer;
+begin
+  Result := nil;
+  lCount := 0;
+  for i := 0 to gAll.Count - 1 do
+    if (TObject(gAll[i]) is TFader) and (TFader(gAll[i]).Hint = AHint) then
+    begin
+      Inc(lCount);
+      if lCount = N then Exit(TFader(gAll[i]));
+    end;
+end;
+
+function BoxCaption(N: Integer): string;
+var
+  i, lCount: Integer;
+begin
+  Result := '(geen vakje)';
+  lCount := 0;
+  for i := 0 to gAll.Count - 1 do
+    if (TObject(gAll[i]) is TPanel) and (TPanel(gAll[i]).Hint = 'Click to choose the instrument') then
+    begin
+      Inc(lCount);
+      if lCount = N then Exit(TPanel(gAll[i]).Caption);
+    end;
+end;
+
+function KnobValue(const AHint: string; N: Integer): string;
+var
+  k: TKnob;
+begin
+  k := KnobWith(AHint, N);
+  if k = nil then Result := '(geen knop)' else Result := IntToStr(k.Value);
+end;
+
+function FaderValue(const AHint: string; N: Integer): string;
+var
+  f: TFader;
+begin
+  f := FaderWith(AHint, N);
+  if f = nil then Result := '(geen fader)' else Result := IntToStr(f.Value);
+end;
+
+var
+  lForm: TForm;
+  lFrame: TMc303Frame;
+  lSink: TSink;
+  lPage, lSource: TKnob;
+  lBefore, i: Integer;
+begin
+  Application.Initialize;
+  lSink := TSink.Create;
+  gAll := TList.Create;
+  lForm := TForm.CreateNew(Application);
+  lForm.ClientWidth := 900;
+  lForm.ClientHeight := 640;
+  lFrame := TMc303Frame.Create(lForm);
+  lFrame.Parent := lForm;
+  lFrame.Align := alClient;
+  lFrame.OnParamChange := @lSink.OnParam;
+  lFrame.OnNeedData := @lSink.OnNeed;
+  lFrame.OnNeedRange := @lSink.OnRange;
+  lForm.Show;
+  Application.ProcessMessages;
+  Refresh(lForm);
+
+  // de paginakeuze
+  lPage := nil;
+  for i := 0 to gAll.Count - 1 do
+    if (TObject(gAll[i]) is TKnob) and (TKnob(gAll[i]).Max = 4) and (TKnob(gAll[i]).Labels.Count = 5) then
+      lPage := TKnob(gAll[i]);
+  Check('de paginakeuze bestaat', 'True', BoolToStr(lPage <> nil, True));
+  if lPage = nil then Halt(2);
+  Check('begint op de eerste pagina', '0', IntToStr(lPage.Value));
+
+  // het frame is gebouwd (zonder de drum-rijen, die komen bij het eerste tonen)
+  lBefore := gAll.Count;
+  Check('er zijn veel besturingen (zonder de drum-rijen)', 'True', BoolToStr(lBefore > 600, True));
+  Check('nog niets opgevraagd', '0', IntToStr(lSink.Needs + lSink.Ranges));
+  Check('een systeemknop staat op zijn standaard (reverb macro)', '4', KnobValue('Reverb Macro', 1));
+
+  // waarden van de MC-303 komen op de goede plek (zonder OnParamChange)
+  lFrame.SetParam(mpReverbMacro, 0, 6);
+  Check('systeemparameter via SetParam', '6', KnobValue('Reverb Macro', 1));
+  lFrame.SetParam(mpPartLevel, 3, 90);
+  Check('level deel 3', '90', FaderValue('Part Level', 3));
+  Check('level deel 4 blijft standaard', '100', FaderValue('Part Level', 4));
+  lFrame.SetParam(mpPartLevel, 300, 5);                      // buiten het bereik: genegeerd
+  Check('een deel buiten het bereik doet niets', '100', FaderValue('Part Level', 4));
+  Check('SetParam meldt niets terug', '0', IntToStr(lSink.Params));
+
+  // instrumentnamen, ook bij een ritmepart
+  lFrame.SetParam(mpToneNumber, 5, Mc303ToneValue(71, 35));
+  Check('instrument deel 5', 'Sky Vox', BoxCaption(5));
+  lFrame.SetParam(mpToneNumber, 10, Mc303ToneValue(64, 41));
+  Check('deel 10 is nog een gewone part', 'Ac.Piano', BoxCaption(10));
+  lFrame.SetParam(mpUseForRhythm, 10, 1);
+  Check('deel 10 wordt een ritmepart: de ritmeset', 'House Set', BoxCaption(10));
+
+  // een instrument kiezen meldt het
+  lFrame.SelectTone(2, Mc303ToneValue(65, 58));
+  Check('gekozen instrument in het vakje', '12str.Guitar', BoxCaption(2));
+  Check('de keuze is gemeld', '1', IntToStr(lSink.Params));
+  Check('gemeld: de parameter', 'Tone Number', Mc303Params[lSink.LastId].Name);
+  Check('gemeld: het deel', '2', IntToStr(lSink.LastPart));
+  Check('gemeld: de waarde', IntToStr(Mc303ToneValue(65, 58)), IntToStr(lSink.LastValue));
+
+  // dezelfde parameter op twee pagina's: attack staat op de mixer- en op de LFO-pagina
+  lFrame.SetParam(mpToneAttack, 1, 112);
+  Check('attack deel 1 op de mixerpagina', '112', KnobValue('Tone Modify 5 (Attack)', 1));
+  Check('attack deel 1 op de LFO-pagina', '112', KnobValue('Tone Modify 5 (Attack)', 17));
+  Check('attack deel 2 op de LFO-pagina blijft standaard', '64', KnobValue('Tone Modify 5 (Attack)', 18));
+  lSink.Params := 0;
+  KnobWith('Tone Modify 5 (Attack)', 1).Value := 40;          // de gebruiker draait aan de mixerknop
+  Check('de gebruiker draait: een melding', '1', IntToStr(lSink.Params));
+  Check('...en de LFO-pagina volgt', '40', KnobValue('Tone Modify 5 (Attack)', 17));
+  KnobWith('Tone Modify 5 (Attack)', 17).Value := 70;         // en andersom
+  Check('de LFO-knop draaien: de mixerknop volgt', '70', KnobValue('Tone Modify 5 (Attack)', 1));
+
+  // pagina's wisselen vraagt op wat in beeld komt
+  lSink.Needs := 0;
+  lSink.Ranges := 0;
+  lPage.Value := 1;                                           // mixer setup 1: al bij het verbinden gevraagd
+  Check('mixer setup 1 vraagt niets extra', '0', IntToStr(lSink.Needs + lSink.Ranges));
+  lPage.Value := 3;                                           // LFO/ADSR
+  Check('LFO/ADSR vraagt 3 dingen per part, voor 2 parts', '6', IntToStr(lSink.Needs));
+  lSink.Needs := 0;
+  lPage.Value := 2;                                           // mixer setup 2
+  Check('mixer setup 2 vraagt 1 reeks per part', '16', IntToStr(lSink.Needs));
+  lSink.Needs := 0;
+  lPage.Value := 4;                                           // drum setup: bouwt zijn rijen
+  Check('drum setup vraagt 8 reeksen', '8', IntToStr(lSink.Ranges));
+  Check('...van 109 noten', '109', IntToStr(lSink.LastRangeCount));
+  Check('...vanaf kaart 1, noot 11', '11', IntToStr(lSink.LastRangeSlot));
+  Check('niet iets anders', '0', IntToStr(lSink.Needs));
+  Refresh(lForm);
+  Check('de drum-rijen zijn gebouwd bij het eerste tonen', 'True', BoolToStr(gAll.Count > lBefore + 800, True));
+  lSink.Ranges := 0;
+  lFrame.RequestVisible;
+  Check('RequestVisible op de drum-pagina vraagt opnieuw 8', '8', IntToStr(lSink.Ranges));
+  lPage.Value := 0;
+  lPage.Value := 4;
+  Refresh(lForm);
+  Check('opnieuw tonen bouwt niet nog eens', 'True', BoolToStr(gAll.Count < lBefore + 1200, True));
+  lPage.Value := 0;                                           // sys-effects
+  lSink.Needs := 0;
+  lSink.Ranges := 0;
+  lFrame.RequestVisible;
+  Check('sys-effects vraagt niets extra', '0', IntToStr(lSink.Needs + lSink.Ranges));
+
+  // drum: een andere kaart toont zijn eigen waarden
+  lFrame.SetParam(mpDrumLevel, Mc303DrumSlot(0, 36), 33);
+  lFrame.SetParam(mpDrumLevel, Mc303DrumSlot(1, 36), 44);
+  Check('drum level noot 36 kaart 1', '33', FaderValue('Drum Level', 36 - 11 + 1));
+  lPage.Value := 4;
+  for i := 0 to gAll.Count - 1 do
+    if (TObject(gAll[i]) is TKnob) and (TKnob(gAll[i]).Max = 1) and (TKnob(gAll[i]).Labels.Count = 2) and
+       (TKnob(gAll[i]).Labels[0] = 'MAP 1') then
+      TKnob(gAll[i]).Value := 1;                              // kaart 2
+  lSink.Ranges := 0;
+  Check('drum level noot 36 kaart 2', '44', FaderValue('Drum Level', 36 - 11 + 1));
+  KnobWith('Drum Panpot', 1).Value := 100;
+  Check('de drum-knop meldt kaart 2 (plek 128 + noot 11)', IntToStr(Mc303DrumSlot(1, 11)), IntToStr(lSink.LastPart));
+
+  // LFO: de bron wisselt de knoppen
+  lFrame.SetParam(mpBendPitch, 1, $44);
+  lPage.Value := 3;
+  lSource := nil;
+  for i := 0 to gAll.Count - 1 do
+    if (TObject(gAll[i]) is TKnob) and (TKnob(gAll[i]).Max = 5) and (TKnob(gAll[i]).Labels.Count = 6) and (TKnob(gAll[i]).Labels[0] = 'mod') and
+       (lSource = nil) then
+      lSource := TKnob(gAll[i]);
+  Check('de bronkeuze bestaat', 'True', BoolToStr(lSource <> nil, True));
+  Check('de eerste LFO-pitchknop is die van mod', '64', KnobValue('MOD Pitch Control', 1));
+  lSource.Value := 1;                                         // bend
+  Check('na bend: de pitchknop toont bend', '68', KnobValue('BEND Pitch Control', 1));
+  Check('...met het bendbereik (0..+24 semitonen)', '64', IntToStr(KnobWith('BEND Pitch Control', 1).Min));
+  lSource.Value := 0;
+  Check('terug naar mod: het mod-bereik', '40', IntToStr(KnobWith('MOD Pitch Control', 1).Min));
+
+  WriteLn(gChecks - gFails, ' van ', gChecks, ' controles goed');
+  lForm.Free;
+  if gFails > 0 then Halt(1);
+end.

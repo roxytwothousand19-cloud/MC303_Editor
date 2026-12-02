@@ -16,29 +16,37 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Graphics, uKnob, uKnobPaint, uMc303Sysex,
-  uMc303Tones, uMc303Registry, uMc303Page;
+  uMc303Tones, uMc303Drums, uMc303Registry, uMc303Page;
 
 type
   { Een rij: de noot en de plekken van zijn 8 instellingen in het register. }
   TDrumRow = record
     Note: Integer;
     Idx: array[0..7] of Integer;
+    Sound: TLabel;                              // de naam van het geluid in de gekozen ritmeset
+    Group: TLabel;                              // de Mute-groep van de noot
   end;
 
   TDrumPage = class(TMc303Page)
   private
     FMap: TKnob;                                // MAP 1 of MAP 2
     FScroll: TScrollBox;
+    FSetBox: TComboBox;                         // van welke ritmeset de geluidsnamen getoond worden
+    FSetManual: Boolean;                        // de gebruiker heeft zelf een ritmeset gekozen
     FRows: array of TDrumRow;                   // wordt bij de eerste keer tonen gebouwd
     procedure BuildRows;
     procedure MapChange(Sender: TObject);
     procedure RebindRows;
+    procedure ShowSounds;
+    procedure AutoSet;
+    procedure SetChange(Sender: TObject);
   protected
     procedure Build; override;
     function RowOf(const ABind: TBinding): Integer; override;
   public
     procedure Activate; override;
     procedure RequestData; override;
+    procedure ValuesChanged(AId: TMc303ParamId; APart: Integer); override;
   end;
 
 implementation
@@ -97,6 +105,19 @@ begin
   Registry.AddLabel(200, 51, 680, 'assign group (0 = none) and the note off / note on switches.',
     False, taLeftJustify, 8);
 
+  Registry.AddLabel(700, 4, 180, 'sound names of', True, taLeftJustify, 8);
+  FSetBox := TComboBox.Create(Self);
+  FSetBox.Parent := lHead;
+  FSetBox.Style := csDropDownList;
+  FSetBox.SetBounds(700, 22, 170, 24);
+  for i := Low(Mc303RhythmSets) to High(Mc303RhythmSets) do
+    FSetBox.Items.Add(Mc303RhythmSets[i].Name);
+  FSetBox.ItemIndex := 0;
+  FSetBox.OnChange := @SetChange;
+  Registry.AddLabel(700, 50, 180, 'follows the rhythm part until you pick one', False, taLeftJustify, 7);
+  Registry.AddLabel(560, 70, 120, 'sound', True, taLeftJustify, 8);
+  Registry.AddLabel(690, 70, 60, 'mute', True, taLeftJustify, 8);
+
   Registry.AddLabel(0, 70, 84, 'note', True, taCenter);
   for i := 0 to 7 do
     if i = 1 then
@@ -134,6 +155,9 @@ begin
       FRows[lRow].Note := lNote;
       Registry.AddLabel(8, lY + 3, 76, Format('%d  %s', [lNote, Mc303NoteName(lNote)]), True,
         taLeftJustify);
+      FRows[lRow].Sound := Registry.AddLabel(560, lY + 3, 126, '', False, taLeftJustify);
+      FRows[lRow].Group := Registry.AddLabel(690, lY + 3, 60, '', False, taLeftJustify, 8);
+      FRows[lRow].Group.Font.Color := clSilver;
       for lId := 0 to 7 do
       begin
         lParam := TMc303ParamId(Ord(mpDrumPlayNote) + lId);
@@ -152,6 +176,50 @@ begin
     FScroll.EnableAlign;
   end;
   ApplyScale;                                   // de rijen zijn op 100% gebouwd: zet ze op de schaal
+end;
+
+{ Zet de namen van de geluiden van de gekozen ritmeset (en de Mute-groep) bij de noten. }
+procedure TDrumPage.ShowSounds;
+var
+  lRow: Integer;
+begin
+  for lRow := 0 to High(FRows) do
+  begin
+    FRows[lRow].Sound.Caption := Mc303DrumSoundName(FSetBox.ItemIndex, FRows[lRow].Note);
+    FRows[lRow].Group.Caption := Mc303DrumGroupName(FRows[lRow].Note);
+  end;
+end;
+
+{ De namen volgen de ritmeset van de part die deze kaart gebruikt (Use For Rhythm Part), tot de
+  gebruiker zelf een set kiest. Is er geen zo'n part of is de set niet bekend, dan blijft de keuze staan. }
+procedure TDrumPage.AutoSet;
+var
+  lPart, lSet: Integer;
+begin
+  if not FSetManual then
+    for lPart := 1 to MC303_PARTS do
+      if Registry.CachedValue(mpUseForRhythm, lPart) = FMap.Value + 1 then
+      begin
+        lSet := Mc303RhythmSetIndex(Mc303TonePc(Registry.CachedValue(mpToneNumber, lPart)));
+        if lSet >= 0 then
+        begin
+          FSetBox.ItemIndex := lSet;
+          Break;
+        end;
+      end;
+  ShowSounds;
+end;
+
+procedure TDrumPage.SetChange(Sender: TObject);
+begin
+  FSetManual := True;
+  ShowSounds;
+end;
+
+procedure TDrumPage.ValuesChanged(AId: TMc303ParamId; APart: Integer);
+begin
+  if (Length(FRows) > 0) and ((AId = mpToneNumber) or (AId = mpUseForRhythm)) then
+    AutoSet;
 end;
 
 { Laat de rijen de gekozen kaart tonen. }
@@ -182,6 +250,7 @@ procedure TDrumPage.Activate;
 begin
   if Length(FRows) = 0 then
     BuildRows;
+  AutoSet;
   inherited Activate;
 end;
 
@@ -189,6 +258,7 @@ procedure TDrumPage.MapChange(Sender: TObject);
 begin
   if Length(FRows) = 0 then Exit;
   RebindRows;
+  AutoSet;
   RequestData;
 end;
 

@@ -85,6 +85,16 @@ begin
   end;
 end;
 
+function LabelWith(const ACaption: string): TLabel;
+var
+  i: Integer;
+begin
+  Result := nil;
+  for i := 0 to gAll.Count - 1 do
+    if (TObject(gAll[i]) is TLabel) and (TLabel(gAll[i]).Caption = ACaption) then
+      Exit(TLabel(gAll[i]));
+end;
+
 procedure Refresh(AParent: TWinControl);
 begin
   gAll.Clear;
@@ -161,6 +171,7 @@ var
   lKnob: TKnob;
   lW, lLeft, lTop: Integer;
   lHead: TSegDisplay;
+  lSetBox: TComboBox;
   lMixer: TMixer1Page;
   lLfoPage: TLfoPage;
   lDrumPage: TDrumPage;
@@ -421,6 +432,32 @@ begin
   lKnob.Perform(CM_MOUSELEAVE, 0, 0);
   Application.ProcessMessages;
   Check('drum: weg', '-1', IntToStr(lDrumPage.LitRow));
+  lPage.Value := 0;
+
+  // de drumpagina toont de geluidsnamen van een ritmeset
+  lPage.Value := 4;
+  Refresh(lForm);
+  lSetBox := nil;
+  for i := 0 to gAll.Count - 1 do
+    if TObject(gAll[i]) is TComboBox then lSetBox := TComboBox(gAll[i]);
+  Check('de keuzelijst met ritmesets bestaat', 'True', BoolToStr(lSetBox <> nil, True));
+  Check('...met 12 sets', '12', IntToStr(lSetBox.Items.Count));
+  for i := 1 to MC303_PARTS do
+    lFrame.SetParam(mpUseForRhythm, i, 0);                     // eerdere controles lieten ritmeparts achter
+  Check('noot 36 heet in de TR909 Set "909 BD 1"', 'True', BoolToStr(LabelWith('909 BD 1') <> nil, True));
+  lFrame.SetParam(mpToneNumber, 10, Mc303ToneValue(64, 81));    // part 10: de HipHop Set (PC 81)
+  lFrame.SetParam(mpToneNumber, 11, Mc303ToneValue(64, 81));    // part 11 hetzelfde, voor kaart 2 (welke kaart nu getoond wordt, hangt van eerdere controles af)
+  lFrame.SetParam(mpUseForRhythm, 11, 2);
+  lFrame.SetParam(mpUseForRhythm, 10, 1);                       // ... en die gebruikt kaart 1
+  Check('de keuzelijst volgt de ritmepart: HipHop Set', '11', IntToStr(lSetBox.ItemIndex));
+  Check('...en noot 16 heet "Shake Clap"', 'True', BoolToStr(LabelWith('Shake Clap') <> nil, True));
+  Check('...en de Mute-groep van noot 36 staat erbij', 'True', BoolToStr(LabelWith('BD') <> nil, True));
+  lSetBox.ItemIndex := 1;                                       // de gebruiker kiest zelf de TR808 Set
+  lSetBox.OnChange(lSetBox);
+  Check('de gekozen set toont "78 Metal Beat" bij noot 73', 'True', BoolToStr(LabelWith('78 Metal Beat') <> nil, True));
+  lFrame.SetParam(mpToneNumber, 10, Mc303ToneValue(64, 17));    // een andere set bij de parts
+  lFrame.SetParam(mpToneNumber, 11, Mc303ToneValue(64, 17));
+  Check('na een eigen keuze volgt de lijst de part niet meer', '1', IntToStr(lSetBox.ItemIndex));
   lPage.Value := 0;
 
   // de tabbladen volgen de paginaknop en andersom

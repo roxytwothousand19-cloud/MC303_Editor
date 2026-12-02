@@ -99,9 +99,10 @@ The tabs at the top (or the knob at the top right, which stays in step with them
   group (0 is none) and the note off and note on switches. The rows are built the first time you open
   the page and scroll. Opening the page, or changing the map, reads the settings with eight messages
   (one per setting, for all 109 notes at once, because the addresses of consecutive notes are
-  consecutive). The names of the sounds a rhythm set has on each note (the Rhythm set list in the
-  manual) are not in yet. The defaults shown before the unit has answered are guesses; the manual
-  gives none for these settings.
+  consecutive). Next to each note the page shows the sound it plays in a rhythm set (the Rhythm set list
+  in the manual, see `docs/rhythm-sets.md`) and its Mute group; the list "sound names of" in the header
+  follows the rhythm part that uses the map until you pick a set. The defaults shown before the unit has
+  answered are guesses; the manual gives none for these settings.
 - **MIDI setup**: the same screen as the MIDI tab of the VSR-880 recorder software: an orange panel with
   one line per setting and a tick or a red cross on the right. The lines are the MIDI port (the chosen
   in and out), MIDI OUT (TX) open, MIDI IN (RX) open, and whether the MC-303 answers (it shows the
@@ -218,6 +219,7 @@ fpc -Fu..\src -FE..\.build -FU..\.build TestEnvelope.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestMc303Tones.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestFaderModel.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestMidiChecks.pas
+fpc -Fu..\src -FE..\.build -FU..\.build TestDrums.pas
 fpc -Fu..\..\shared\rtmidi\rtmidi-dll -FE..\.build -FU..\.build ListMidiPorts.pas
 ```
 
@@ -233,6 +235,8 @@ fpc -Fu..\..\shared\rtmidi\rtmidi-dll -FE..\.build -FU..\.build ListMidiPorts.pa
   (lying and standing).
 - `TestMidiChecks` checks the lines of the MIDI page for each state of the connection (which tick,
   the texts, comparing).
+- `TestDrums` checks the rhythm set sound names (every note has a name in every set, the Mute groups,
+  the order of the sets and a number of names that could be read clearly from the manual).
 - `ListMidiPorts` lists the MIDI ports through the shared RtMidi.
 
 `TestFrame` builds the whole screen without MIDI and checks the pages: values set with `SetParam` end

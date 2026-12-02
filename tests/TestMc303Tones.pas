@@ -132,6 +132,21 @@ begin
   Check('tekst zonder naam', 'CC0 100 / PC 5', Mc303ToneText(Mc303ToneValue(100, 5), False));
   Check('ritmepart zonder naam', 'CC0 64 / PC 2', Mc303ToneText(Mc303ToneValue(64, 2), True));
 
+  { notennamen: de voorbeelden uit de Roland-notities (bass drum C2 = 36, snare D2 = 38, hi-hat F#2
+    = 42, cymbal C#3 = 49) en de uiteinden }
+  Check('36', 'C2', Mc303NoteName(36));
+  Check('38', 'D2', Mc303NoteName(38));
+  Check('42', 'F#2', Mc303NoteName(42));
+  Check('49', 'C#3', Mc303NoteName(49));
+  Check('60 (middelste C)', 'C4', Mc303NoteName(60));
+  Check('0', 'C-1', Mc303NoteName(0));
+  Check('11', 'B-1', Mc303NoteName(11));
+  Check('12 (de eerste ritme-noot, C0)', 'C0', Mc303NoteName(12));
+  Check('119', 'B8', Mc303NoteName(119));
+  Check('127', 'G9', Mc303NoteName(127));
+  Check('buiten het bereik (-1)', '', Mc303NoteName(-1));
+  Check('buiten het bereik (128)', '', Mc303NoteName(128));
+
   WriteLn(gChecks - gFails, ' van ', gChecks, ' controles goed');
   if gFails > 0 then Halt(1);
 end.

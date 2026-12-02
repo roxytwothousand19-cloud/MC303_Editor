@@ -42,6 +42,10 @@ type
     (ze liggen naast elkaar, dus een opvraging volstaat). }
   TMc303NeedEvent = procedure(Sender: TObject; AFirst, ALast: TMc303ParamId; APart: Integer) of object;
 
+  { Het frame wil de drum-instelling AId voor ACount opeenvolgende noten vanaf plek ASlot weten
+    (de adressen van opeenvolgende noten liggen naast elkaar, dus een opvraging volstaat). }
+  TMc303NeedRangeEvent = procedure(Sender: TObject; AId: TMc303ParamId; ASlot, ACount: Integer) of object;
+
   TBinding = record
     Id: TMc303ParamId;
     Part: Integer;
@@ -50,6 +54,12 @@ type
     Switch: TLedSwitch;
     Display: TSegDisplay;
     Box: TPanel;                                // de naam van het instrument (Tone Number)
+  end;
+
+  { Een rij van de drum-setup: de noot en de plekken van zijn 8 instellingen in FBind. }
+  TDrumRow = record
+    Note: Integer;
+    Idx: array[0..7] of Integer;
   end;
 
   TLfoPanel = record
@@ -66,13 +76,16 @@ type
     lblTitle: TLabel;
   private
     FBind: array of TBinding;
-    FCache: array[TMc303ParamId, 0..MC303_PARTS] of Integer;
-    FKnown: array[TMc303ParamId, 0..MC303_PARTS] of Boolean;
+    FCache: array[TMc303ParamId, 0..MC303_MAX_SLOT] of Integer;
+    FKnown: array[TMc303ParamId, 0..MC303_MAX_SLOT] of Boolean;
     FHeader: TPanel;
-    FPages: array[0..3] of TPanel;
+    FPages: array[0..4] of TPanel;
     FPageKnob: TKnob;
     FPairKnob: TKnob;
     FLfo: array[0..1] of TLfoPanel;
+    FDrumMap: TKnob;                            // MAP 1 of MAP 2
+    FDrumScroll: TScrollBox;
+    FDrumRows: array of TDrumRow;               // wordt bij de eerste keer tonen gebouwd
     FValueName: TLabel;
     FValueDisplay: TSegDisplay;
     FToneMenu: TPopupMenu;
@@ -80,6 +93,7 @@ type
     FBuildParent: TWinControl;
     FOnParamChange: TMc303ParamEvent;
     FOnNeedData: TMc303NeedEvent;
+    FOnNeedRange: TMc303NeedRangeEvent;
     function NewBinding(AId: TMc303ParamId; APart: Integer; AKnob: TKnob; ASwitch: TLedSwitch;
       ADisplay: TSegDisplay): Integer;
     function CreateKnob(AId: TMc303ParamId; APart, ALeft, ATop, AWidth, AHeight: Integer;
@@ -118,6 +132,12 @@ type
     procedure BuildMixerPage;
     procedure BuildMixer2Page;
     procedure BuildLfoPage;
+    procedure BuildDrumPage;
+    procedure BuildDrumRows;
+    procedure MapChange(Sender: TObject);
+    procedure RebindDrum;
+    procedure RequestDrum;
+    function CreateSwitch(AId: TMc303ParamId; APart, ALeft, ATop: Integer): TLedSwitch;
     procedure BuildLfoPanel(APanel, ATop: Integer);
   public
     constructor Create(AOwner: TComponent); override;
@@ -132,6 +152,7 @@ type
     procedure SelectTone(APart, AValue: Integer);
     property OnParamChange: TMc303ParamEvent read FOnParamChange write FOnParamChange;
     property OnNeedData: TMc303NeedEvent read FOnNeedData write FOnNeedData;
+    property OnNeedRange: TMc303NeedRangeEvent read FOnNeedRange write FOnNeedRange;
   end;
 
 implementation
@@ -142,6 +163,9 @@ const
   cPanelGrey = $A4A0A0;              // het grijs van het oude programma (BGR)
   cPageMixer2 = 2;
   cPageLfo = 3;
+  cPageDrum = 4;
+  cDrumFirstNote = 11;                // de eerste en laatste noot van een ritmeset (B-1 t/m B8)
+  cDrumLastNote = 119;
 
 constructor TMc303Frame.Create(AOwner: TComponent);
 var
@@ -152,13 +176,14 @@ begin
   Color := cPanelGrey;
   ShowHint := True;
   for lId := Low(TMc303ParamId) to High(TMc303ParamId) do
-    for lPart := 0 to MC303_PARTS do
+    for lPart := 0 to MC303_MAX_SLOT do
       FCache[lId, lPart] := Mc303Params[lId].Default;
   BuildHeader;
   BuildEffectsPage;
   BuildMixerPage;
   BuildMixer2Page;
   BuildLfoPage;
+  BuildDrumPage;
   PageChange(nil);
 end;
 
@@ -342,7 +367,7 @@ procedure TMc303Frame.SetParam(AId: TMc303ParamId; APart, AValue: Integer);
 var
   i: Integer;
 begin
-  if (APart < 0) or (APart > MC303_PARTS) then Exit;
+  if (APart < 0) or (APart > MC303_MAX_SLOT) then Exit;
   FCache[AId, APart] := AValue;
   FKnown[AId, APart] := True;
   for i := 0 to High(FBind) do
@@ -384,7 +409,10 @@ begin
   end
   else
     FValueDisplay.Value := AValue;
-  if lPart > 0 then
+  if Mc303Params[lId].Scope = msDrum then
+    lName := lName + Format('  (map %d, note %d %s)', [lPart div MC303_DRUM_NOTES + 1,
+      lPart mod MC303_DRUM_NOTES, Mc303NoteName(lPart mod MC303_DRUM_NOTES)])
+  else if lPart > 0 then
     lName := lName + '  (part ' + IntToStr(lPart) + ')';
   FValueName.Caption := lName;
   if Assigned(FOnParamChange) then
@@ -441,12 +469,13 @@ begin
   FPageKnob.Parent := FHeader;
   FPageKnob.SetBounds(620, 2, 270, 80);
   FPageKnob.Style := ksSelector;
-  FPageKnob.SetRange(0, 3, 0);
+  FPageKnob.SetRange(0, 4, 0);
   FPageKnob.SetValueSilent(0);                 // SetRange houdt de oude waarde aan: begin vooraan
   FPageKnob.Labels.Add('sys-effects');
   FPageKnob.Labels.Add('mixer setup 1');
   FPageKnob.Labels.Add('mixer setup 2');
   FPageKnob.Labels.Add('LFO/ADSR');
+  FPageKnob.Labels.Add('drum setup');
   FPageKnob.OnChange := @PageChange;
 end;
 
@@ -454,6 +483,9 @@ procedure TMc303Frame.PageChange(Sender: TObject);
 var
   i: Integer;
 begin
+  // de drum-setup heeft veel knoppen: pas bouwen als de pagina voor het eerst getoond wordt
+  if (Sender <> nil) and (FPageKnob.Value = cPageDrum) and (Length(FDrumRows) = 0) then
+    BuildDrumRows;
   for i := Low(FPages) to High(FPages) do
     FPages[i].Visible := (i = FPageKnob.Value);
   if Sender <> nil then
@@ -470,7 +502,9 @@ begin
   else if FPageKnob.Value = cPageMixer2 then
     // alle part-instellingen van 1x 03 t/m 1x 23 in een opvraging per part
     for i := 1 to MC303_PARTS do
-      NeedData(mpRxPitchBend, mpRxBankSelect, i);
+      NeedData(mpRxPitchBend, mpRxBankSelect, i)
+  else if FPageKnob.Value = cPageDrum then
+    RequestDrum;
 end;
 
 procedure TMc303Frame.BuildEffectsPage;
@@ -603,6 +637,148 @@ begin
       else
         CreateKnob(cColId[i], lPart, cColX[i], lY, cKnob, cKnob, ksDial, []);
   end;
+end;
+
+{ ---- de drum-setup ---- }
+
+function TMc303Frame.CreateSwitch(AId: TMc303ParamId; APart, ALeft, ATop: Integer): TLedSwitch;
+begin
+  Result := TLedSwitch.Create(Self);
+  Result.Parent := FBuildParent;
+  Result.SetBounds(ALeft, ATop, 16, 11);
+  Result.Hint := Mc303Params[AId].Name;
+  Result.SetCheckedSilent(CachedValue(AId, APart) <> 0);
+  NewBinding(AId, APart, nil, Result, nil);
+  Result.OnChange := @SwitchChange;
+end;
+
+const
+  // de kolommen van de drum-setup, in de volgorde van de instellingen (mpDrumPlayNote ..): de plek
+  // en de kop van elke kolom
+  cDrumColX: array[0..7] of Integer = (90, 136, 378, 240, 286, 332, 436, 504);
+
+{ De kaartkeuze en de kolomkoppen staan vast; de rijen (een per noot) schuiven in een schuifvlak. }
+procedure TMc303Frame.BuildDrumPage;
+const
+  cHeads: array[0..7] of string = (
+    'pitch', 'level', 'assign', 'pan', 'reverb', 'chorus', 'note off', 'note on');
+var
+  lPage, lHead: TPanel;
+  i: Integer;
+begin
+  lPage := NewPage;
+  FPages[cPageDrum] := lPage;
+
+  lHead := TPanel.Create(Self);
+  lHead.Parent := lPage;
+  lHead.Align := alTop;
+  lHead.Height := 92;
+  lHead.BevelOuter := bvNone;
+  lHead.ParentColor := False;
+  lHead.Color := cPanelGrey;
+  FBuildParent := lHead;
+
+  AddLabel(16, 2, 150, 'drum map', True, taCenter);
+  FDrumMap := TKnob.Create(Self);
+  FDrumMap.Parent := lHead;
+  FDrumMap.SetBounds(16, 16, 150, 48);
+  FDrumMap.Style := ksSelector;
+  FDrumMap.SetRange(0, MC303_DRUM_MAPS - 1, 0);
+  FDrumMap.SetValueSilent(0);
+  FDrumMap.Labels.Add('MAP 1');
+  FDrumMap.Labels.Add('MAP 2');
+  FDrumMap.OnChange := @MapChange;
+  AddLabel(200, 20, 680,
+    'A rhythm part plays its sounds from a drum map; mixer setup 2 sets which one ("rhythm use").',
+    False, taLeftJustify, 8);
+  AddLabel(200, 36, 680,
+    'Per note: pitch (the note it plays), level, pan (0 = random), reverb and chorus send,',
+    False, taLeftJustify, 8);
+  AddLabel(200, 51, 680, 'assign group (0 = none) and the note off / note on switches.',
+    False, taLeftJustify, 8);
+
+  AddLabel(0, 70, 84, 'note', True, taCenter);
+  for i := 0 to 7 do
+    if i in [1] then
+      AddLabel(cDrumColX[i] - 4, 70, 98, cHeads[i], True, taCenter)
+    else
+      AddLabel(cDrumColX[i] - 17, 70, 56, cHeads[i], True, taCenter, 8);
+
+  FDrumScroll := TScrollBox.Create(Self);
+  FDrumScroll.Parent := lPage;
+  FDrumScroll.Align := alClient;
+  FDrumScroll.BorderStyle := bsNone;
+  FDrumScroll.ParentColor := False;
+  FDrumScroll.Color := cPanelGrey;
+  FDrumScroll.VertScrollBar.Tracking := True;
+end;
+
+procedure TMc303Frame.BuildDrumRows;
+const
+  cRowHeight = 24;
+  cKnob = 22;
+var
+  lNote, lRow, lY, lSlot, lId: Integer;
+begin
+  FBuildParent := FDrumScroll;
+  FDrumScroll.DisableAlign;
+  try
+    SetLength(FDrumRows, cDrumLastNote - cDrumFirstNote + 1);
+    for lNote := cDrumFirstNote to cDrumLastNote do
+    begin
+      lRow := lNote - cDrumFirstNote;
+      lY := 4 + lRow * cRowHeight;
+      lSlot := Mc303DrumSlot(FDrumMap.Value, lNote);
+      FDrumRows[lRow].Note := lNote;
+      AddLabel(8, lY + 3, 76, Format('%d  %s', [lNote, Mc303NoteName(lNote)]), True, taLeftJustify);
+      for lId := 0 to 7 do
+        case TMc303ParamId(Ord(mpDrumPlayNote) + lId) of
+          mpDrumLevel:
+            FDrumRows[lRow].Idx[lId] := CreateFader(TMc303ParamId(Ord(mpDrumPlayNote) + lId), lSlot,
+              cDrumColX[lId], lY + 2, 90, 20).Tag;
+          mpDrumRxNoteOff, mpDrumRxNoteOn:
+            FDrumRows[lRow].Idx[lId] := CreateSwitch(TMc303ParamId(Ord(mpDrumPlayNote) + lId), lSlot,
+              cDrumColX[lId], lY + 6).Tag;
+        else
+          FDrumRows[lRow].Idx[lId] := CreateKnob(TMc303ParamId(Ord(mpDrumPlayNote) + lId), lSlot,
+            cDrumColX[lId], lY, cKnob, cKnob, ksDial, []).Tag;
+        end;
+    end;
+  finally
+    FDrumScroll.EnableAlign;
+  end;
+end;
+
+{ Laat de rijen de andere kaart tonen. }
+procedure TMc303Frame.RebindDrum;
+var
+  lRow, lId, lSlot: Integer;
+begin
+  for lRow := 0 to High(FDrumRows) do
+  begin
+    lSlot := Mc303DrumSlot(FDrumMap.Value, FDrumRows[lRow].Note);
+    for lId := 0 to 7 do
+      Rebind(FDrumRows[lRow].Idx[lId], TMc303ParamId(Ord(mpDrumPlayNote) + lId), lSlot);
+  end;
+end;
+
+{ Vraagt de 8 instellingen voor alle noten van de gekozen kaart: een opvraging per instelling, want
+  de adressen van opeenvolgende noten liggen naast elkaar. }
+procedure TMc303Frame.RequestDrum;
+var
+  lId: Integer;
+begin
+  if (Length(FDrumRows) = 0) or not Assigned(FOnNeedRange) then Exit;
+  for lId := 0 to 7 do
+    FOnNeedRange(Self, TMc303ParamId(Ord(mpDrumPlayNote) + lId),
+      Mc303DrumSlot(FDrumMap.Value, cDrumFirstNote), cDrumLastNote - cDrumFirstNote + 1);
+end;
+
+procedure TMc303Frame.MapChange(Sender: TObject);
+begin
+  if Length(FDrumRows) = 0 then Exit;
+  RebindDrum;
+  RequestDrum;
 end;
 
 { ---- de instrumenten ---- }

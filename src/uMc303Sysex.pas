@@ -35,9 +35,14 @@ const
   MC303_MODEL_2        = $03;
   MC303_DEVICE_DEFAULT = $10;      // device-ID 17 (10H)
   MC303_PARTS          = 16;
+  MC303_DRUM_MAPS      = 2;        // MAP 1 en MAP 2
+  MC303_DRUM_NOTES     = 128;
+  MC303_MAX_SLOT       = MC303_DRUM_MAPS * MC303_DRUM_NOTES - 1;   // het hoogste "deel" (zie msDrum)
 
 type
-  TMc303Scope = (msSystem, msPart);
+  { msDrum: de drum-setup (00 41 ..), per kaart (MAP 1 of 2) en per noot. Het "deel" van zo'n
+    parameter is een plek (slot) 0..255: kaart * 128 + notennummer, zie Mc303DrumSlot. }
+  TMc303Scope = (msSystem, msPart, msDrum);
 
   TMc303ParamId = (
     // systeem
@@ -57,6 +62,9 @@ type
     mpRxPortamento, mpRxSostenuto, mpRxSoft, mpMonoPoly, mpAssignMode, mpUseForRhythm,
     mpPitchKeyShift, mpPitchOffsetFine, mpVelocitySenseDepth, mpVelocitySenseOffset,
     mpKeyRangeLow, mpKeyRangeHigh, mpCc1Number, mpCc2Number, mpRxBankSelect,
+    // de drum-setup per noot (adres 00 41 <kaart * 16 + 1..8> <noot>), in de volgorde van het adres
+    mpDrumPlayNote, mpDrumLevel, mpDrumAssignGroup, mpDrumPanpot, mpDrumReverbSend,
+    mpDrumChorusSend, mpDrumRxNoteOff, mpDrumRxNoteOn,
     mpLfoWaveform,
     // de controller-instellingen per bron, elk 11 waarden in de volgorde van TMc303Ctl
     mpModPitch, mpModCutoff, mpModAmp, mpModLfo1Rate, mpModLfo1Pitch, mpModLfo1Tvf, mpModLfo1Tva,
@@ -154,6 +162,15 @@ const
     (Name: 'CC1 Controller Number'; Scope: msPart; Third: 1; Offset: $1F; Min: 0;  Max: 95;  Default: 16),
     (Name: 'CC2 Controller Number'; Scope: msPart; Third: 1; Offset: $20; Min: 0;  Max: 95;  Default: 17),
     (Name: 'Rx. Bank Select';       Scope: msPart; Third: 1; Offset: $23; Min: 0;  Max: 1;   Default: 1),
+    // drum-setup: Third is het nummer van de instelling (1..8), de noot is het vierde adresbyte
+    (Name: 'Drum Play Note Number'; Scope: msDrum; Third: 1; Offset: 0; Min: 0; Max: 127; Default: 60),
+    (Name: 'Drum Level';            Scope: msDrum; Third: 2; Offset: 0; Min: 0; Max: 127; Default: 127),
+    (Name: 'Drum Assign Group';     Scope: msDrum; Third: 3; Offset: 0; Min: 0; Max: 127; Default: 0),   // 0 = none
+    (Name: 'Drum Panpot';           Scope: msDrum; Third: 4; Offset: 0; Min: 0; Max: 127; Default: 64),  // 0 = random
+    (Name: 'Drum Reverb Send';      Scope: msDrum; Third: 5; Offset: 0; Min: 0; Max: 127; Default: 127),
+    (Name: 'Drum Chorus Send';      Scope: msDrum; Third: 6; Offset: 0; Min: 0; Max: 127; Default: 127),
+    (Name: 'Drum Rx. Note Off';     Scope: msDrum; Third: 7; Offset: 0; Min: 0; Max: 1;   Default: 1),
+    (Name: 'Drum Rx. Note On';      Scope: msDrum; Third: 8; Offset: 0; Min: 0; Max: 1;   Default: 1),
     (Name: 'LFO Wave Form';         Scope: msPart; Third: 1; Offset: $39; Min: 0;  Max: 5;   Default: 0)
   );
 
@@ -173,7 +190,14 @@ function Mc303Profile: TRolandProfile;
   MC-303 voordat je erop vertrouwt. }
 function Mc303PartBlock(APart: Integer): Byte;
 
-{ Adres van een parameter. Voor msSystem is APart onbelangrijk, voor msPart 1..16. }
+{ De plek (slot, 0..255) van een noot (0..127) in een drumkaart (0 = MAP 1, 1 = MAP 2): het "deel"
+  van een drum-parameter. }
+function Mc303DrumSlot(AMap, ANote: Integer): Integer;
+
+{ Adres van een parameter. Voor msSystem is APart onbelangrijk, voor msPart 1..16, voor msDrum
+  de plek uit Mc303DrumSlot. Opeenvolgende noten van dezelfde drum-instelling hebben opeenvolgende
+  adressen: een opvraging van meer noten tegelijk kan dus vanaf Mc303Addr(id, plek) met het aantal
+  noten als grootte. }
 function Mc303Addr(AId: TMc303ParamId; APart: Integer = 0): Integer;
 
 { Bericht om de waarde te zetten (DT1) of op te vragen (RQ1). Een waarde buiten Min..Max geeft
@@ -182,7 +206,8 @@ function Mc303SetParam(ADeviceId: Byte; AId: TMc303ParamId; APart, AValue: Integ
 function Mc303RequestParam(ADeviceId: Byte; AId: TMc303ParamId; APart: Integer = 0): TBytes;
 
 { Zoekt de parameter bij een adres uit een ontvangen DT1. APart is 0 voor een systeemparameter,
-  anders 1..16. False als het adres bij geen enkele bekende parameter hoort. }
+  1..16 voor een part en de plek (0..255) voor een drum-parameter. False als het adres bij geen
+  enkele bekende parameter hoort. }
 function Mc303FindParam(AAddress: Integer; out AId: TMc303ParamId; out APart: Integer): Boolean;
 
 { Het aantal bytes van de parameter AFirst tot en met ALast, die in hetzelfde blok moeten staan.
@@ -221,12 +246,27 @@ begin
   Result := cPartBlock[APart];
 end;
 
+function Mc303DrumSlot(AMap, ANote: Integer): Integer;
+begin
+  if (AMap < 0) or (AMap >= MC303_DRUM_MAPS) or (ANote < 0) or (ANote >= MC303_DRUM_NOTES) then
+    raise ERolandSysEx.CreateFmt('Kaart %d, noot %d: buiten het bereik', [AMap, ANote]);
+  Result := AMap * MC303_DRUM_NOTES + ANote;
+end;
+
 function Mc303Addr(AId: TMc303ParamId; APart: Integer): Integer;
 var
   lThird: Byte;
 begin
   with Mc303Params[AId] do
   begin
+    if Scope = msDrum then
+    begin
+      // 00 41 <kaart * 16 + instelling> <noot>
+      if (APart < 0) or (APart > MC303_MAX_SLOT) then
+        raise ERolandSysEx.CreateFmt('Drumplek %d is niet 0..%d', [APart, MC303_MAX_SLOT]);
+      Exit(RolandAddr([$00, $41, ((APart div MC303_DRUM_NOTES) shl 4) or Third,
+        APart mod MC303_DRUM_NOTES]));
+    end;
     if Scope = msPart then
       lThird := (Third shl 4) or Mc303PartBlock(APart)
     else
@@ -298,11 +338,23 @@ end;
 function Mc303FindParam(AAddress: Integer; out AId: TMc303ParamId; out APart: Integer): Boolean;
 var
   lId: TMc303ParamId;
-  lPart: Integer;
+  lPart, lThird: Integer;
 begin
   Result := False;
   AId := Low(TMc303ParamId);
   APart := 0;
+  // de drum-setup (00 41 ..) heeft zoveel adressen dat we hem uit het adres ontleden
+  if ((AAddress shr 14) and $7F) = $41 then
+  begin
+    lThird := (AAddress shr 7) and $7F;
+    if ((lThird and $0F) in [1..8]) and ((lThird shr 4) < MC303_DRUM_MAPS) then
+    begin
+      AId := TMc303ParamId(Ord(mpDrumPlayNote) + (lThird and $0F) - 1);
+      APart := (lThird shr 4) * MC303_DRUM_NOTES + (AAddress and $7F);
+      Result := True;
+    end;
+    Exit;
+  end;
   for lId := Low(TMc303ParamId) to High(TMc303ParamId) do
     if Mc303Params[lId].Scope = msSystem then
     begin
@@ -312,7 +364,7 @@ begin
         Exit(True);
       end;
     end
-    else
+    else if Mc303Params[lId].Scope = msPart then
       for lPart := 1 to MC303_PARTS do
         if Mc303Addr(lId, lPart) = AAddress then
         begin

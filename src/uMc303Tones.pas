@@ -523,6 +523,10 @@ function Mc303RhythmSetName(APc: Integer): string;
   naam, dan staat er "CC0 n / PC n". }
 function Mc303ToneText(AValue: Integer; ARhythm: Boolean): string;
 
+{ De naam van een MIDI-noot zoals Roland die schrijft: 36 = C2 (de bass drum), 60 = C4, 0 = C-1, 127 =
+  G9. Buiten 0..127 is het ''. }
+function Mc303NoteName(ANote: Integer): string;
+
 implementation
 
 uses
@@ -579,6 +583,15 @@ begin
     Result := Mc303ToneName(lCc0, lPc);
   if Result = '' then
     Result := Format('CC0 %d / PC %d', [lCc0, lPc]);
+end;
+
+function Mc303NoteName(ANote: Integer): string;
+const
+  cNames: array[0..11] of string = ('C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B');
+begin
+  if (ANote < 0) or (ANote > 127) then
+    Exit('');
+  Result := cNames[ANote mod 12] + IntToStr(ANote div 12 - 1);
 end;
 
 end.

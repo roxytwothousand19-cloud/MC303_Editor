@@ -286,6 +286,89 @@ begin
   Check('key range low deel 2', 'F0 41 10 00 03 12 00 40 1A 1D 24 65 F7', Hex(lData));
 end;
 
+{ De drum-setup: 00 41 <kaart * 16 + instelling 1..8> <noot>, voor MAP 1 en MAP 2 en noten 0..127. }
+procedure TestDrum;
+var
+  lId: TMc303ParamId;
+  lSlot, lFoundPart, lBad: Integer;
+  lFound: TMc303ParamId;
+  lRaised: Boolean;
+begin
+  { het voorbeeld uit het handboek: het level van noot 75 (D#5, Claves) in drumkaart 1 }
+  Check('RQ1 level noot 75 kaart 1', 'F0 41 10 00 03 11 00 41 02 4B 00 00 00 01 71 F7',
+    Hex(Mc303RequestParam($10, mpDrumLevel, Mc303DrumSlot(0, 75))));
+  Check('level noot 75 kaart 2', IntToHex(RolandAddr([$00, $41, $12, $4B]), 8),
+    IntToHex(Mc303Addr(mpDrumLevel, Mc303DrumSlot(1, 75)), 8));
+  Check('play note number kaart 1 noot 0', IntToHex(RolandAddr([$00, $41, $01, $00]), 8),
+    IntToHex(Mc303Addr(mpDrumPlayNote, 0), 8));
+  Check('Rx. note on kaart 2 noot 127', IntToHex(RolandAddr([$00, $41, $18, $7F]), 8),
+    IntToHex(Mc303Addr(mpDrumRxNoteOn, 255), 8));
+  Check('plek van kaart 2 noot 5', '133', IntToStr(Mc303DrumSlot(1, 5)));
+
+  { de volgorde van de instellingen volgt het adres }
+  Check('play note = instelling 1', IntToHex(RolandAddr([$00, $41, $01, $10]), 8),
+    IntToHex(Mc303Addr(mpDrumPlayNote, 16), 8));
+  Check('assign group = instelling 3', IntToHex(RolandAddr([$00, $41, $03, $10]), 8),
+    IntToHex(Mc303Addr(mpDrumAssignGroup, 16), 8));
+  Check('panpot = instelling 4', IntToHex(RolandAddr([$00, $41, $04, $10]), 8),
+    IntToHex(Mc303Addr(mpDrumPanpot, 16), 8));
+  Check('reverb send = instelling 5', IntToHex(RolandAddr([$00, $41, $05, $10]), 8),
+    IntToHex(Mc303Addr(mpDrumReverbSend, 16), 8));
+  Check('chorus send = instelling 6', IntToHex(RolandAddr([$00, $41, $06, $10]), 8),
+    IntToHex(Mc303Addr(mpDrumChorusSend, 16), 8));
+  Check('Rx. note off = instelling 7', IntToHex(RolandAddr([$00, $41, $07, $10]), 8),
+    IntToHex(Mc303Addr(mpDrumRxNoteOff, 16), 8));
+
+  { opeenvolgende noten hebben opeenvolgende adressen: een reeks in een keer opvragen }
+  Check('noten 11 t/m 119 liggen naast elkaar', IntToHex(Mc303Addr(mpDrumLevel, 119), 8),
+    IntToHex(Mc303Addr(mpDrumLevel, 11) + 108, 8));
+
+  { een drum-parameter gaat als DT1 de deur uit, met de kaart en de noot in het adres }
+  Check('level 100 noot 36 kaart 1', 'F0 41 10 00 03 12 00 41 02 24 64 35 F7',
+    Hex(Mc303SetParam($10, mpDrumLevel, Mc303DrumSlot(0, 36), 100)));
+
+  { elk adres van elke drum-parameter komt bij zijn parameter en plek terug }
+  lBad := 0;
+  for lId := mpDrumPlayNote to mpDrumRxNoteOn do
+  begin
+    if Mc303Params[lId].Scope <> msDrum then Inc(lBad);
+    for lSlot := 0 to MC303_MAX_SLOT do
+      if not (Mc303FindParam(Mc303Addr(lId, lSlot), lFound, lFoundPart) and (lFound = lId) and
+        (lFoundPart = lSlot)) then
+        Inc(lBad);
+  end;
+  Check('alle drum-adressen zijn terug te vinden', '0', IntToStr(lBad));
+
+  { adressen in het drumblok die geen parameter zijn }
+  Check('instelling 0', 'False',
+    BoolToStr(Mc303FindParam(RolandAddr([$00, $41, $00, $10]), lFound, lFoundPart), True));
+  Check('instelling 9', 'False',
+    BoolToStr(Mc303FindParam(RolandAddr([$00, $41, $09, $10]), lFound, lFoundPart), True));
+  Check('kaart 3', 'False',
+    BoolToStr(Mc303FindParam(RolandAddr([$00, $41, $21, $10]), lFound, lFoundPart), True));
+
+  { buiten het bereik }
+  lRaised := False;
+  try
+    Mc303Addr(mpDrumLevel, 256);
+  except
+    on ERolandSysEx do lRaised := True;
+  end;
+  Check('plek 256', 'True', BoolToStr(lRaised, True));
+  lRaised := False;
+  try
+    Mc303DrumSlot(2, 0);
+  except
+    on ERolandSysEx do lRaised := True;
+  end;
+  Check('kaart 2 (derde)', 'True', BoolToStr(lRaised, True));
+  CheckSetRaises('drum rx note boven 1', mpDrumRxNoteOn, 0, 2);
+
+  { de bereiken }
+  Check('level bereik', '0..127', Format('%d..%d', [Mc303Params[mpDrumLevel].Min, Mc303Params[mpDrumLevel].Max]));
+  Check('Rx. note bereik', '0..1', Format('%d..%d', [Mc303Params[mpDrumRxNoteOn].Min, Mc303Params[mpDrumRxNoteOn].Max]));
+end;
+
 var
   p: Integer;
   lExp: string;
@@ -337,6 +420,7 @@ begin
   TestRange;
   TestControllers;
   TestMixer2;
+  TestDrum;
 
   WriteLn(gChecks - gFails, ' van ', gChecks, ' controles goed');
   if gFails > 0 then Halt(1);

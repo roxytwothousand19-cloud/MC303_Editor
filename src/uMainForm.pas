@@ -33,6 +33,7 @@ type
     procedure TimerTick(Sender: TObject);
     procedure ParamChange(Sender: TObject; AId: TMc303ParamId; APart, AValue: Integer);
     procedure NeedData(Sender: TObject; AFirst, ALast: TMc303ParamId; APart: Integer);
+    procedure NeedRange(Sender: TObject; AId: TMc303ParamId; ASlot, ACount: Integer);
     procedure ChannelDt1(Sender: TObject; AAddress: Integer; const AData: TBytes);
     procedure ChannelMidi(Sender: TObject; AOutgoing: Boolean; const ABytes: TBytes);
     procedure RequestAll;
@@ -88,6 +89,7 @@ begin
   BuildControls;
   Editor.OnParamChange := @ParamChange;
   Editor.OnNeedData := @NeedData;
+  Editor.OnNeedRange := @NeedRange;
   FillPorts;
   FTimer := TTimer.Create(Self);
   FTimer.Interval := 10;
@@ -275,6 +277,14 @@ procedure TMainForm.NeedData(Sender: TObject; AFirst, ALast: TMc303ParamId; APar
 begin
   if not FChannel.Connected then Exit;
   FChannel.RequestData(Mc303Addr(AFirst, APart), Mc303RangeSize(AFirst, ALast));
+end;
+
+{ Het frame wil een drum-instelling voor ACount opeenvolgende noten weten (vanaf plek ASlot): een
+  opvraging, want de adressen van opeenvolgende noten liggen naast elkaar. }
+procedure TMainForm.NeedRange(Sender: TObject; AId: TMc303ParamId; ASlot, ACount: Integer);
+begin
+  if not FChannel.Connected then Exit;
+  FChannel.RequestData(Mc303Addr(AId, ASlot), ACount);
 end;
 
 { Een DT1 kan meerdere naast elkaar liggende bytes bevatten (het antwoord op een reeks): elke

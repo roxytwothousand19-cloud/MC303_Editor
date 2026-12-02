@@ -85,10 +85,19 @@ The knob at the top right chooses the page. Built so far:
   (see `docs\screens-check.md`), so the drawing is only a sketch with a fixed plateau, to show
   whether the sound gets faster or slower. The displays show the raw values (0-127), not yet cent,
   Hz or percent: that conversion has to be measured on the unit first.
+- **drum setup** (not in the old program): the drum map settings, per note and per map (MAP 1 or MAP 2,
+  chosen with the knob at the top left of the page). Per note (B-1 to B8, the notes a rhythm set uses):
+  the note it plays (pitch), level (a fader), pan (0 is random), reverb send, chorus send, assign
+  group (0 is none) and the note off and note on switches. The rows are built the first time you open
+  the page and scroll. Opening the page, or changing the map, reads the settings with eight messages
+  (one per setting, for all 109 notes at once, because the addresses of consecutive notes are
+  consecutive). The names of the sounds a rhythm set has on each note (the Rhythm set list in the
+  manual) are not in yet. The defaults shown before the unit has answered are guesses; the manual
+  gives none for these settings.
 
 The MIDI devices page will follow (for now the ports are chosen in the bar at the top), see
-`docs\screens-check.md` for what has to be different from the old program. The part parameters rely on the part blocks that still have to be confirmed on a real
-MC-303 (see the same document).
+`docs\screens-check.md` for what has to be different from the old program. The part parameters rely
+on the part blocks that still have to be confirmed on a real MC-303 (see the same document).
 
 The SysEx and the connection come from the shared repository (`uRolandSysEx`, `uRolandChannel`); the
 editor screen itself does not open any MIDI port (`TMc303Frame`), so a host such as the VSR-880
@@ -144,12 +153,13 @@ fpc -Fu..\..\shared\rtmidi\rtmidi-dll -FE..\.build -FU..\.build ListMidiPorts.pa
 ```
 
 - `TestMc303Sysex` checks the MC-303 SysEx messages against the examples in the Roland documentation,
-  and the addresses, ranges and defaults of all parameters (including the 66 controller settings).
+  and the addresses, ranges and defaults of all parameters (including the 66 controller settings and
+  the drum setup for both maps and all 128 notes).
 - `TestKnobModel` checks the calculations behind the knob.
 - `TestSegModel` checks the segments per character and how numbers are put in digits.
 - `TestEnvelope` checks the shape calculation of the envelope drawing.
 - `TestMc303Tones` checks the tone list (the number of tones per bank, unique and consecutive
-  numbers, and the tones named in the Roland notes).
+  numbers, and the tones named in the Roland notes) and the note names.
 - `TestFaderModel` checks the fader's track and the conversion between value and handle position
   (lying and standing).
 - `ListMidiPorts` lists the MIDI ports through the shared RtMidi.

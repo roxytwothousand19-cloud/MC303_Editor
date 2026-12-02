@@ -2,11 +2,15 @@ unit uMc303PageLfo;
 
 {$mode objfpc}{$H+}
 
-{ De pagina "LFO/ADSR": twee parts tegelijk (de keuzeknop linksboven kiest 1-2, 3-4, ... 15-16). Per
-  part de LFO-golfvorm, een bron (mod, bend, CAf, PAf, CC1 of CC2) met pitch, TVF cutoff en amplitude en
-  twee LFO's (rate, pitch depth, TVF depth, TVA depth), en attack, decay en release met een tekening
-  van de omhullende. De knoppen schakelen mee met de gekozen bron en part; wat daarbij bekend is staat
-  meteen goed, de rest wordt bij de MC-303 opgevraagd.
+{ De pagina "LFO/ADSR": een part tegelijk (de knoppen 1 t/m 16 bovenin kiezen welke). Van die part
+  staat alles in beeld:
+    - de LFO-golfvorm;
+    - een tabel (matrix) met de zes bronnen (mod, bend, CAf, PAf, CC1, CC2) als rijen en per bron de
+      elf waarden als kolommen: pitch, TVF cutoff en amplitude, en per LFO de rate, pitch depth, TVF
+      depth en TVA depth. Er hoeft niets te wisselen en er is geen verborgen "gekozen bron";
+    - attack, decay en release met een tekening van de omhullende.
+  Alle knoppen blijven aan hun parameter vast; alleen bij een andere part koppelen ze om (Rebind). Wat
+  daarbij bekend is staat meteen goed, de rest wordt bij de MC-303 opgevraagd.
 
   De MC-303 heeft geen sustain, dus de tekening is een schets met een vast plateau (zie
   uEnvelopeView). Attack, decay en release zijn dezelfde parameters als op de mixerpagina. }
@@ -14,35 +18,28 @@ unit uMc303PageLfo;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, StdCtrls, uKnob, uKnobPaint, uEnvelopeView, uMc303Sysex,
-  uMc303Registry, uMc303Page;
+  Classes, SysUtils, Forms, Controls, StdCtrls, Buttons, Graphics, uKnob, uKnobPaint, uEnvelopeView,
+  uMc303Sysex, uMc303Registry, uMc303Page;
 
 type
-  TLfoPanel = record
-    Part: Integer;
-    PartLabel: TLabel;
-    Wave: Integer;                              // plek van de golfvorm in het register
-    Source: TKnob;                              // welke bron de knoppen nu tonen
-    Ctl: array[TMc303Ctl] of Integer;           // plekken in het register
-    Adsr: array[0..2] of Integer;               // attack, decay, release
-    Env: TEnvelopeView;
-  end;
-
   TLfoPage = class(TMc303Page)
   private
-    FPairKnob: TKnob;
-    FLfo: array[0..1] of TLfoPanel;
-    procedure BuildPanel(APanel, ATop: Integer);
-    procedure RebindPanel(APanel: Integer);
-    procedure NeedPanel(APanel: Integer);
-    procedure PairChange(Sender: TObject);
-    procedure SourceChange(Sender: TObject);
-    procedure UpdateEnvelopes;
+    FPart: Integer;
+    FButtons: array[1..MC303_PARTS] of TSpeedButton;
+    FWave: Integer;                             // plek van de golfvorm in het register
+    FCell: array[TMc303Source, TMc303Ctl] of Integer;
+    FAdsr: array[0..2] of Integer;              // attack, decay, release
+    FEnv: TEnvelopeView;
+    procedure PartClick(Sender: TObject);
+    procedure SelectPart(APart: Integer);
+    procedure UpdateEnvelope;
   protected
     procedure Build; override;
   public
     procedure RequestData; override;
     procedure ValuesChanged(AId: TMc303ParamId; APart: Integer); override;
+    { De part die nu in beeld is (1..16). }
+    property Part: Integer read FPart;
   end;
 
 implementation
@@ -54,164 +51,121 @@ const
 
 procedure TLfoPage.Build;
 const
-  cPanelTop: array[0..1] of Integer = (78, 236);
-var
-  i: Integer;
-begin
-  Registry.AddLabel(16, 0, 230, 'parts (MIDI channels)', True, taCenter);
-  FPairKnob := TKnob.Create(Self);
-  FPairKnob.Parent := Self;
-  FPairKnob.SetBounds(16, 14, 230, 62);
-  FPairKnob.Style := ksSelector;
-  FPairKnob.SetRange(0, 7, 0);
-  FPairKnob.SetValueSilent(0);
-  for i := 0 to 7 do
-    FPairKnob.Labels.Add(IntToStr(2 * i + 1) + ' - ' + IntToStr(2 * i + 2));
-  FPairKnob.OnChange := @PairChange;
-
-  for i := 0 to 1 do
-    BuildPanel(i, cPanelTop[i]);
-  UpdateEnvelopes;
-end;
-
-procedure TLfoPage.BuildPanel(APanel, ATop: Integer);
-const
   cAdsrText: array[0..2] of string = ('attack', 'decay', 'release');
   cCtlText: array[TMc303Ctl] of string = (
     'pitch', 'tvf cutoff', 'amplitude', 'rate', 'pitch depth', 'tvf depth', 'tva depth',
     'rate', 'pitch depth', 'tvf depth', 'tva depth');
-  cCtlX: array[TMc303Ctl] of Integer = (
-    440, 510, 580, 64, 130, 196, 262, 400, 466, 532, 598);
-  cRowA = 22;                        // bovenkant van de knoppen in de eerste rij
-  cRowB = 104;                       // en in de tweede
+  cSourceText: array[TMc303Source] of string = ('mod', 'bend', 'CAf', 'PAf', 'CC1', 'CC2');
+  cCol0 = 92;                        // de eerste kolom van de tabel en de afstand tussen kolommen
+  cColStep = 74;
+  cRow0 = 150;                       // de eerste rij van de tabel en de afstand tussen rijen
+  cRowStep = 44;
+  cCell = 24;
 var
+  lPart, i, lRow, lCol: Integer;
+  lSource: TMc303Source;
   lCtl: TMc303Ctl;
-  i, lY: Integer;
+  lButton: TSpeedButton;
 begin
+  FPart := 1;
   with Registry do
   begin
-    FLfo[APanel].Part := APanel + 1;
-    FLfo[APanel].PartLabel := AddLabel(8, ATop + 2, 60, 'part ' + IntToStr(APanel + 1), True,
-      taLeftJustify);
+    // de part
+    AddLabel(8, 8, 40, 'part', True, taLeftJustify);
+    for lPart := 1 to MC303_PARTS do
+    begin
+      lButton := TSpeedButton.Create(Self);
+      lButton.Parent := Self;
+      lButton.SetBounds(52 + (lPart - 1) * 32, 4, 30, 24);
+      lButton.GroupIndex := 1;
+      lButton.AllowAllUp := False;
+      lButton.Down := (lPart = 1);
+      lButton.Caption := IntToStr(lPart);
+      lButton.Tag := lPart;
+      lButton.OnClick := @PartClick;
+      FButtons[lPart] := lButton;
+    end;
 
-    // golfvorm en bron
-    AddLabel(64, ATop + 2, 170, 'wave form', True, taCenter);
-    FLfo[APanel].Wave := CreateKnob(mpLfoWaveform, APanel + 1, 64, ATop + 16, 170, 62, ksSelector,
+    // golfvorm, attack/decay/release en de tekening van de omhullende
+    AddLabel(16, 36, 170, 'wave form', True, taCenter);
+    FWave := CreateKnob(mpLfoWaveform, FPart, 16, 52, 170, 58, ksSelector,
       ['Sine', 'Random1', 'Random2', 'Square', 'Saw', 'Triangle']).Tag;
-    AddLabel(240, ATop + 2, 180, 'mod', True, taCenter);
-    FLfo[APanel].Source := TKnob.Create(Self);
-    with FLfo[APanel].Source do
-    begin
-      Parent := Self;
-      SetBounds(240, ATop + 16, 180, 62);
-      Style := ksSelector;
-      SetRange(0, 5, 0);
-      SetValueSilent(0);
-      Labels.Add('mod');
-      Labels.Add('bend');
-      Labels.Add('CAf');
-      Labels.Add('PAf');
-      Labels.Add('CC1');
-      Labels.Add('CC2');
-      Tag := -(APanel + 1);
-      OnChange := @SourceChange;
-    end;
-
-    // pitch, cutoff en amplitude van de gekozen bron, daarna de twee LFO's
-    for lCtl := Low(TMc303Ctl) to High(TMc303Ctl) do
-    begin
-      if lCtl <= ctlAmp then lY := cRowA else lY := cRowB;
-      FLfo[APanel].Ctl[lCtl] := AddDial(Mc303CtlParam(srcMod, lCtl), APanel + 1, cCtlX[lCtl],
-        ATop + lY, cCtlText[lCtl]);
-    end;
-    AddLabel(8, ATop + cRowB + 8, 52, 'LFO 1', True, taLeftJustify);
-    AddLabel(342, ATop + cRowB + 8, 52, 'LFO 2', True, taLeftJustify);
-
-    // attack, decay en release (de MC-303 heeft geen sustain) met de tekening ervan
     for i := 0 to 2 do
-      FLfo[APanel].Adsr[i] := AddDial(cAdsrId[i], APanel + 1, 700 + i * 62, ATop + cRowA,
-        cAdsrText[i]);
-  end;
-  FLfo[APanel].Env := TEnvelopeView.Create(Self);
-  FLfo[APanel].Env.Parent := Self;
-  FLfo[APanel].Env.SetBounds(690, ATop + 82, 190, 66);
-end;
+      FAdsr[i] := AddDial(cAdsrId[i], FPart, 430 + i * 66, 64, cAdsrText[i]);
+    FEnv := TEnvelopeView.Create(Self);
+    FEnv.Parent := Self;
+    FEnv.SetBounds(672, 40, 200, 66);
 
-procedure TLfoPage.UpdateEnvelopes;
-var
-  i: Integer;
-begin
-  for i := 0 to High(FLfo) do
-    if FLfo[i].Env <> nil then
+    // de tabel: kolomkoppen
+    AddLabel(cCol0 - 6, 114, 3 * cColStep - 20, 'controller', True, taCenter);
+    AddLabel(cCol0 + 3 * cColStep - 6, 114, 4 * cColStep - 20, 'LFO 1', True, taCenter);
+    AddLabel(cCol0 + 7 * cColStep - 6, 114, 4 * cColStep - 20, 'LFO 2', True, taCenter);
+    for lCol := 0 to Ord(High(TMc303Ctl)) do
+      AddLabel(cCol0 + lCol * cColStep - 18, 130, cCell + 36, cCtlText[TMc303Ctl(lCol)], False,
+        taCenter, 7);
+
+    // de tabel: een rij per bron
+    for lSource := Low(TMc303Source) to High(TMc303Source) do
     begin
-      FLfo[i].Env.Attack := Registry.CachedValue(mpToneAttack, FLfo[i].Part);
-      FLfo[i].Env.Decay := Registry.CachedValue(mpToneDecay, FLfo[i].Part);
-      FLfo[i].Env.Release := Registry.CachedValue(mpToneRelease, FLfo[i].Part);
+      lRow := Ord(lSource);
+      AddLabel(8, cRow0 + lRow * cRowStep + 6, 60, cSourceText[lSource], True, taLeftJustify);
+      for lCtl := Low(TMc303Ctl) to High(TMc303Ctl) do
+        FCell[lSource, lCtl] := AddCell(Mc303CtlParam(lSource, lCtl), FPart,
+          cCol0 + Ord(lCtl) * cColStep, cRow0 + lRow * cRowStep, cCell);
     end;
+  end;
+  UpdateEnvelope;
 end;
 
-{ Laat paneel APanel de goede part en bron tonen. }
-procedure TLfoPage.RebindPanel(APanel: Integer);
+procedure TLfoPage.UpdateEnvelope;
+begin
+  if FEnv = nil then Exit;
+  FEnv.Attack := Registry.CachedValue(mpToneAttack, FPart);
+  FEnv.Decay := Registry.CachedValue(mpToneDecay, FPart);
+  FEnv.Release := Registry.CachedValue(mpToneRelease, FPart);
+end;
+
+{ Laat alle knoppen de gekozen part tonen. }
+procedure TLfoPage.SelectPart(APart: Integer);
 var
+  lSource: TMc303Source;
   lCtl: TMc303Ctl;
-  lSource: TMc303Source;
   i: Integer;
 begin
-  FLfo[APanel].Part := FPairKnob.Value * 2 + APanel + 1;
-  FLfo[APanel].PartLabel.Caption := 'part ' + IntToStr(FLfo[APanel].Part);
-  lSource := TMc303Source(FLfo[APanel].Source.Value);
-  Registry.Rebind(FLfo[APanel].Wave, mpLfoWaveform, FLfo[APanel].Part);
-  for lCtl := Low(TMc303Ctl) to High(TMc303Ctl) do
-    Registry.Rebind(FLfo[APanel].Ctl[lCtl], Mc303CtlParam(lSource, lCtl), FLfo[APanel].Part);
+  FPart := APart;
+  if not FButtons[APart].Down then
+    FButtons[APart].Down := True;
+  Registry.Rebind(FWave, mpLfoWaveform, FPart);
+  for lSource := Low(TMc303Source) to High(TMc303Source) do
+    for lCtl := Low(TMc303Ctl) to High(TMc303Ctl) do
+      Registry.Rebind(FCell[lSource, lCtl], Mc303CtlParam(lSource, lCtl), FPart);
   for i := 0 to 2 do
-    Registry.Rebind(FLfo[APanel].Adsr[i], cAdsrId[i], FLfo[APanel].Part);
-  UpdateEnvelopes;
+    Registry.Rebind(FAdsr[i], cAdsrId[i], FPart);
+  UpdateEnvelope;
 end;
 
-{ Vraagt wat paneel APanel nu toont: de golfvorm, de 11 waarden van de gekozen bron en de tone
-  modify-reeks (waar attack, decay en release in zitten). }
-procedure TLfoPage.NeedPanel(APanel: Integer);
-var
-  lSource: TMc303Source;
-  lPart: Integer;
+procedure TLfoPage.PartClick(Sender: TObject);
 begin
-  lPart := FLfo[APanel].Part;
-  lSource := TMc303Source(FLfo[APanel].Source.Value);
-  Registry.NeedData(mpLfoWaveform, mpLfoWaveform, lPart);
-  Registry.NeedData(Mc303CtlParam(lSource, ctlPitch), Mc303CtlParam(lSource, ctlLfo2Tva), lPart);
-  Registry.NeedData(mpToneVibratoRate, mpToneVibratoDelay, lPart);
-end;
-
-procedure TLfoPage.RequestData;
-var
-  i: Integer;
-begin
-  for i := 0 to High(FLfo) do
-    NeedPanel(i);
-end;
-
-procedure TLfoPage.PairChange(Sender: TObject);
-var
-  i: Integer;
-begin
-  for i := 0 to High(FLfo) do
-    RebindPanel(i);
+  SelectPart((Sender as TSpeedButton).Tag);
   RequestData;
 end;
 
-procedure TLfoPage.SourceChange(Sender: TObject);
+{ Vraagt wat de pagina toont: de golfvorm, per bron de 11 waarden (een opvraging per bron) en de tone
+  modify-reeks (waar attack, decay en release in zitten). }
+procedure TLfoPage.RequestData;
 var
-  lPanel: Integer;
+  lSource: TMc303Source;
 begin
-  lPanel := -(Sender as TKnob).Tag - 1;
-  RebindPanel(lPanel);
-  NeedPanel(lPanel);
+  Registry.NeedData(mpLfoWaveform, mpLfoWaveform, FPart);
+  for lSource := Low(TMc303Source) to High(TMc303Source) do
+    Registry.NeedData(Mc303CtlParam(lSource, ctlPitch), Mc303CtlParam(lSource, ctlLfo2Tva), FPart);
+  Registry.NeedData(mpToneVibratoRate, mpToneVibratoDelay, FPart);
 end;
 
 procedure TLfoPage.ValuesChanged(AId: TMc303ParamId; APart: Integer);
 begin
   if AId in [mpToneAttack, mpToneDecay, mpToneRelease] then
-    UpdateEnvelopes;
+    UpdateEnvelope;
 end;
 
 end.

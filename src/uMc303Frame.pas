@@ -15,7 +15,7 @@ unit uMc303Frame;
                                         vibrato en de sends naar chorus en reverb;
     mixer setup 2   uMc303PageMixer2    per part: velocity, toetsbereik, controllernummers, pitch,
                                         ritme, assign en de ontvangstschakelaars;
-    LFO/ADSR        uMc303PageLfo       twee parts tegelijk: golfvorm, bronnen, LFO's en envelope;
+    LFO/ADSR        uMc303PageLfo       een part tegelijk: golfvorm, tabel van 6 bronnen x 11 waarden, envelope;
     drum setup      uMc303PageDrum      per kaart en per noot de drum-instellingen.
   Een host kan ook alleen de pagina's laden die hij wil: maak ze met TXxxPage.Create, zet Parent en roep
   Setup met een TMc303Registry aan.

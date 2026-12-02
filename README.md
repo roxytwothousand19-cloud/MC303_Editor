@@ -75,13 +75,13 @@ The knob at the top right chooses the page. Built so far:
   bytes. The fine pitch offset is sent as two nibbles (half bytes) as the MC-303 wants: value =
   high nibble * 16 + low nibble, so 80H (`08 00`) is 0 Hz. The note range is shown as MIDI note
   numbers.
-- **LFO/ADSR**: two parts at a time (the knob at the top left of the page picks 1-2, 3-4, ... 15-16).
-  Per part the LFO wave form, a controller source (mod, bend, CAf, PAf, CC1 or CC2) with its pitch,
-  TVF cutoff and amplitude and two LFOs (rate, pitch depth, TVF depth, TVA depth), and attack, decay
-  and release with a drawing of the envelope. The knobs switch to the chosen source and part; the
-  values of that source are asked from the MC-303 when you pick it. Attack, decay and release are
-  the same parameters as on the mixer page, so a change shows on both. Bend has its own pitch range
-  (0 to +24 semitones), the others -24 to +24. There is no sustain: the MC-303 does not have one
+- **LFO/ADSR**: one part at a time (the buttons 1-16 at the top pick the part). Per part the LFO wave
+  form, attack, decay and release with a drawing of the envelope, and a matrix of all six controller
+  sources (mod, bend, CAf, PAf, CC1, CC2) as rows with 11 values each as columns: pitch, TVF cutoff and
+  amplitude, and per LFO (1 and 2) the rate, pitch depth, TVF depth and TVA depth. Everything is in
+  view at once, with nothing to switch. Picking another part moves the knobs to it and asks the MC-303
+  for it with 8 messages. Attack, decay and release are the same parameters as on the mixer page, so
+  a change shows on both. Bend has its own pitch range (0 to +24 semitones), the others -24 to +24. There is no sustain: the MC-303 does not have one
   (see `docs\screens-check.md`), so the drawing is only a sketch with a fixed plateau, to show
   whether the sound gets faster or slower. The displays show the raw values (0-127), not yet cent,
   Hz or percent: that conversion has to be measured on the unit first.
@@ -194,7 +194,7 @@ fpc -Fu..\..\shared\rtmidi\rtmidi-dll -FE..\.build -FU..\.build ListMidiPorts.pa
 `TestFrame` builds the whole screen without MIDI and checks the pages: values set with `SetParam` end
 up on the right controls (also the instrument names and rhythm parts), the same parameter on two pages
 stays equal, a page asks for the right data when you open it (the drum rows are built only the first time),
-the drum map and the LFO source switch the knobs, and a user change is reported. It opens a window for a
+the drum map and the LFO part switch the knobs, and a user change is reported. It opens a window for a
 moment (needs the LCL, so it is built with lazbuild):
 
 ```

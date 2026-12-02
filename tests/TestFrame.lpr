@@ -9,7 +9,7 @@ program TestFrame;
   daarna ..\.build\TestFrame.exe. Het opent even een venster. }
 
 uses
-  Interfaces, Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, uKnob, uFader, uMc303Sysex,
+  Interfaces, Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Buttons, uKnob, uFader, uMc303Sysex,
   uMc303Tones, uMc303Registry, uMc303Frame;
 
 type
@@ -144,7 +144,8 @@ var
   lForm: TForm;
   lFrame: TMc303Frame;
   lSink: TSink;
-  lPage, lSource: TKnob;
+  lPage: TKnob;
+  lButton: TSpeedButton;
   lBefore, i: Integer;
 begin
   Application.Initialize;
@@ -208,7 +209,6 @@ begin
   lFrame.SetParam(mpToneAttack, 1, 112);
   Check('attack deel 1 op de mixerpagina', '112', KnobValue('Tone Modify 5 (Attack)', 1));
   Check('attack deel 1 op de LFO-pagina', '112', KnobValue('Tone Modify 5 (Attack)', 17));
-  Check('attack deel 2 op de LFO-pagina blijft standaard', '64', KnobValue('Tone Modify 5 (Attack)', 18));
   lSink.Params := 0;
   KnobWith('Tone Modify 5 (Attack)', 1).Value := 40;          // de gebruiker draait aan de mixerknop
   Check('de gebruiker draait: een melding', '1', IntToStr(lSink.Params));
@@ -222,7 +222,7 @@ begin
   lPage.Value := 1;                                           // mixer setup 1: al bij het verbinden gevraagd
   Check('mixer setup 1 vraagt niets extra', '0', IntToStr(lSink.Needs + lSink.Ranges));
   lPage.Value := 3;                                           // LFO/ADSR
-  Check('LFO/ADSR vraagt 3 dingen per part, voor 2 parts', '6', IntToStr(lSink.Needs));
+  Check('LFO/ADSR vraagt 8 dingen voor het ene part (golfvorm, 6 bronnen, tone modify)', '8', IntToStr(lSink.Needs));
   lSink.Needs := 0;
   lPage.Value := 2;                                           // mixer setup 2
   Check('mixer setup 2 vraagt 1 reeks per part', '16', IntToStr(lSink.Needs));
@@ -261,21 +261,41 @@ begin
   KnobWith('Drum Panpot', 1).Value := 100;
   Check('de drum-knop meldt kaart 2 (plek 128 + noot 11)', IntToStr(Mc303DrumSlot(1, 11)), IntToStr(lSink.LastPart));
 
-  // LFO: de bron wisselt de knoppen
+  // LFO: de tabel toont alle zes bronnen tegelijk, voor een part
   lFrame.SetParam(mpBendPitch, 1, $44);
   lPage.Value := 3;
-  lSource := nil;
-  for i := 0 to gAll.Count - 1 do
-    if (TObject(gAll[i]) is TKnob) and (TKnob(gAll[i]).Max = 5) and (TKnob(gAll[i]).Labels.Count = 6) and (TKnob(gAll[i]).Labels[0] = 'mod') and
-       (lSource = nil) then
-      lSource := TKnob(gAll[i]);
-  Check('de bronkeuze bestaat', 'True', BoolToStr(lSource <> nil, True));
-  Check('de eerste LFO-pitchknop is die van mod', '64', KnobValue('MOD Pitch Control', 1));
-  lSource.Value := 1;                                         // bend
-  Check('na bend: de pitchknop toont bend', '68', KnobValue('BEND Pitch Control', 1));
+  Check('MOD pitch (deel 1, nog standaard)', '64', KnobValue('MOD Pitch Control', 1));
+  Check('BEND pitch toont meteen de waarde van deel 1', '68', KnobValue('BEND Pitch Control', 1));
   Check('...met het bendbereik (0..+24 semitonen)', '64', IntToStr(KnobWith('BEND Pitch Control', 1).Min));
-  lSource.Value := 0;
-  Check('terug naar mod: het mod-bereik', '40', IntToStr(KnobWith('MOD Pitch Control', 1).Min));
+  Check('...en mod heeft het mod-bereik', '40', IntToStr(KnobWith('MOD Pitch Control', 1).Min));
+  Check('de laatste cel van de tabel bestaat (CC2 LFO2 TVA)', 'True',
+    BoolToStr(KnobWith('CC2 LFO2 TVA Depth', 1) <> nil, True));
+  Check('maar een part tegelijk', 'True', BoolToStr(KnobWith('CC2 LFO2 TVA Depth', 2) = nil, True));
+  lSink.Params := 0;
+  KnobWith('PAf LFO1 Rate Control', 1).Value := 100;          // een cel verdraaien meldt part 1
+  Check('een cel meldt zijn parameter', 'PAf LFO1 Rate Control', Mc303Params[lSink.LastId].Name);
+  Check('...en part 1', '1', IntToStr(lSink.LastPart));
+
+  // een ander part kiezen: de cellen koppelen om en het nieuwe part wordt opgevraagd
+  lButton := nil;
+  for i := 0 to gAll.Count - 1 do
+    if (TObject(gAll[i]) is TSpeedButton) and (TSpeedButton(gAll[i]).Caption = '2') then
+      lButton := TSpeedButton(gAll[i]);
+  Check('de partknop 2 bestaat', 'True', BoolToStr(lButton <> nil, True));
+  lSink.Needs := 0;
+  lButton.Click;
+  Check('part 2 kiezen vraagt 8 dingen', '8', IntToStr(lSink.Needs));
+  Check('BEND pitch van part 2 (nog onbekend: standaard)', '66', KnobValue('BEND Pitch Control', 1));
+  lFrame.SetParam(mpBendPitch, 2, $50);
+  Check('BEND pitch van part 2 na het antwoord', '80', KnobValue('BEND Pitch Control', 1));
+  Check('een nieuw part laat de waarde van part 1 niet zien', '64', KnobValue('PAf LFO1 Rate Control', 1));
+  lButton := nil;
+  for i := 0 to gAll.Count - 1 do
+    if (TObject(gAll[i]) is TSpeedButton) and (TSpeedButton(gAll[i]).Caption = '1') then
+      lButton := TSpeedButton(gAll[i]);
+  lButton.Click;
+  Check('terug naar part 1: zijn BEND pitch', '68', KnobValue('BEND Pitch Control', 1));
+  Check('...en zijn aangepaste PAf-cel', '100', KnobValue('PAf LFO1 Rate Control', 1));
 
   WriteLn(gChecks - gFails, ' van ', gChecks, ' controles goed');
   lForm.Free;

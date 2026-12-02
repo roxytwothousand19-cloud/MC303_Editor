@@ -89,6 +89,9 @@ type
     { Een kleine knop met een kopje erboven en een display eronder. Geeft de plek in het register. }
     function AddDial(AId: TMc303ParamId; APart, ALeft, ATop: Integer;
       const ACaption: string): Integer;
+    { Een cel van een tabel: een knop van ASize pixels met een smal display eronder, zonder kopje. Geeft
+      de plek in het register. }
+    function AddCell(AId: TMc303ParamId; APart, ALeft, ATop, ASize: Integer): Integer;
 
     { ---- waarden ---- }
     { De laatst bekende waarde (de standaardwaarde zolang we hem niet kennen). }
@@ -283,6 +286,21 @@ begin
   lDisplay.Parent := FBuildParent;
   lDisplay.Digits := 3;
   lDisplay.SetBounds(ALeft + (cDial - lDisplay.Width) div 2, ATop + cDial + 3, lDisplay.Width, 16);
+  lDisplay.Value := lKnob.Value;
+  FBind[Result].Display := lDisplay;
+end;
+
+function TMc303Registry.AddCell(AId: TMc303ParamId; APart, ALeft, ATop, ASize: Integer): Integer;
+var
+  lKnob: TKnob;
+  lDisplay: TSegDisplay;
+begin
+  lKnob := CreateKnob(AId, APart, ALeft, ATop, ASize, ASize, ksDial, []);
+  Result := lKnob.Tag;
+  lDisplay := TSegDisplay.Create(FBuildOwner);
+  lDisplay.Parent := FBuildParent;
+  lDisplay.Digits := 3;
+  lDisplay.SetBounds(ALeft + (ASize - lDisplay.Width) div 2, ATop + ASize + 2, lDisplay.Width, 14);
   lDisplay.Value := lKnob.Value;
   FBind[Result].Display := lDisplay;
 end;

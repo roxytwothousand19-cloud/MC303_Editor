@@ -62,7 +62,7 @@ changed value again). The whole row it belongs to also lights up in a lighter gr
 mixer pages, the note on the drum page, the controller source (mod, bend, ...) in the LFO table. A page
 says what a row is by overriding `RowOf`; the controls and the lighter band are handled by `TMc303Page`.
 
-The knob at the top right chooses the page. Built so far:
+The tabs at the top (or the knob at the top right, which stays in step with them) choose the page. Built so far:
 
 - **sys-effects**: delay/reverb and flanger/chorus (system parameters, which do not depend on the
   unit's mode).

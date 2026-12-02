@@ -28,7 +28,7 @@ unit uMc303Frame;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Graphics, uKnob, uKnobPaint, uSegDisplay,
+  Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Buttons, Graphics, uKnob, uKnobPaint, uSegDisplay,
   uMc303Sysex, uMc303Tones, uMc303Registry, uMc303Page, uMc303PageEffects, uMc303PageMixer1,
   uMc303PageMixer2, uMc303PageLfo, uMc303PageDrum, uMc303PageMidi, uMc303MidiChecks, uMc303Scale;
 
@@ -47,12 +47,15 @@ type
     FPinnedValue: Integer;
     FMixer1: TMixer1Page;
     FPageKnob: TKnob;
+    FTabs: array[0..5] of TSpeedButton;          // dezelfde keuze als de paginaknop, als tabbladen
     FValueName: TLabel;
     FValueDisplay: TSegDisplay;
     FOnParamChange: TMc303ParamEvent;
     FOnNeedData: TMc303NeedEvent;
     FOnNeedRange: TMc303NeedRangeEvent;
     procedure BuildHeader;
+    procedure BuildTabs;
+    procedure TabClick(Sender: TObject);
     procedure AddPage(AIndex: Integer; APage: TMc303Page);
     procedure PageChange(Sender: TObject);
     procedure MidiCheckClick(Sender: TObject; AIndex: Integer);
@@ -154,12 +157,12 @@ begin
   lblTitle.Font.Color := clWhite;
   lblTitle.SetBounds(16, 32, 200, 16);
 
-  FRegistry.AddLabel(300, 12, 60, 'value', True, taLeftJustify);
-  FValueName := FRegistry.AddLabel(350, 12, 300, '', False, taLeftJustify);
+  FRegistry.AddLabel(300, 34, 60, 'value', True, taLeftJustify);
+  FValueName := FRegistry.AddLabel(350, 34, 260, '', False, taLeftJustify);
   FValueDisplay := TSegDisplay.Create(Self);
   FValueDisplay.Parent := FHeader;
   FValueDisplay.Digits := 3;
-  FValueDisplay.SetBounds(300, 36, 70, 30);
+  FValueDisplay.SetBounds(300, 50, 70, 30);
 
   // de keuzeknop voor de pagina, rechtsboven zoals in het oude programma
   FPageKnob := TKnob.Create(Self);
@@ -175,6 +178,32 @@ begin
   FPageKnob.Labels.Add('drum setup');
   FPageKnob.Labels.Add('MIDI setup');
   FPageKnob.OnChange := @PageChange;
+  BuildTabs;
+end;
+
+{ De tabbladen bovenin de kop: dezelfde pagina's als de paginaknop, maar met een klik te kiezen. De knop
+  en de tabbladen volgen elkaar (PageChange). }
+procedure TMc303Frame.BuildTabs;
+var
+  i: Integer;
+begin
+  for i := Low(FTabs) to High(FTabs) do
+  begin
+    FTabs[i] := TSpeedButton.Create(Self);
+    FTabs[i].Parent := FHeader;
+    FTabs[i].SetBounds(16 + i * 96, 4, 94, 24);
+    FTabs[i].GroupIndex := 77;
+    FTabs[i].AllowAllUp := False;
+    FTabs[i].Caption := FPageKnob.Labels[i];
+    FTabs[i].Tag := i;
+    FTabs[i].Down := (i = 0);
+    FTabs[i].OnClick := @TabClick;
+  end;
+end;
+
+procedure TMc303Frame.TabClick(Sender: TObject);
+begin
+  FPageKnob.Value := (Sender as TSpeedButton).Tag;     // meldt PageChange via OnChange
 end;
 
 procedure TMc303Frame.PageChange(Sender: TObject);
@@ -186,6 +215,8 @@ begin
     FPages[FPageKnob.Value].Activate;
   for i := Low(FPages) to High(FPages) do
     FPages[i].Visible := (i = FPageKnob.Value);
+  if FTabs[FPageKnob.Value] <> nil then
+    FTabs[FPageKnob.Value].Down := True;
 end;
 
 procedure TMc303Frame.RequestVisible;

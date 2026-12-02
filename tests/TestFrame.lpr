@@ -423,6 +423,30 @@ begin
   Check('drum: weg', '-1', IntToStr(lDrumPage.LitRow));
   lPage.Value := 0;
 
+  // de tabbladen volgen de paginaknop en andersom
+  lButton := nil;
+  for i := 0 to gAll.Count - 1 do
+    if (TObject(gAll[i]) is TSpeedButton) and (TSpeedButton(gAll[i]).Caption = 'drum setup') then
+      lButton := TSpeedButton(gAll[i]);
+  Check('het tabblad "drum setup" bestaat', 'True', BoolToStr(lButton <> nil, True));
+  Check('begint met sys-effects open', 'False', BoolToStr(lButton.Down, True));
+  lButton.Click;
+  Check('een klik op het tabblad zet de paginaknop', '4', IntToStr(lPage.Value));
+  Check('...en toont de drumpagina', 'True', BoolToStr(lDrumPage.Visible, True));
+  lPage.Value := 2;
+  lButton := nil;
+  for i := 0 to gAll.Count - 1 do
+    if (TObject(gAll[i]) is TSpeedButton) and (TSpeedButton(gAll[i]).Caption = 'mixer setup 2') then
+      lButton := TSpeedButton(gAll[i]);
+  Check('de paginaknop verzet het tabblad', 'True', BoolToStr(lButton.Down, True));
+  lFrame.ShowMidiPage;
+  lButton := nil;
+  for i := 0 to gAll.Count - 1 do
+    if (TObject(gAll[i]) is TSpeedButton) and (TSpeedButton(gAll[i]).Caption = 'MIDI setup') then
+      lButton := TSpeedButton(gAll[i]);
+  Check('ShowMidiPage zet het MIDI-tabblad', 'True', BoolToStr(lButton.Down, True));
+  lPage.Value := 0;
+
   WriteLn(gChecks - gFails, ' van ', gChecks, ' controles goed');
   lForm.Free;
   if gFails > 0 then Halt(1);

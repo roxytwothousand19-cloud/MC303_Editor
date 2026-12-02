@@ -19,10 +19,12 @@ type
   private
     FChecked: Boolean;
     FLitColor: TColor;
+    FBackColor: TColor;
     FOnChange: TNotifyEvent;
     FBmp: TBGRABitmap;
     procedure SetChecked(AValue: Boolean);
     procedure SetLitColor(AValue: TColor);
+    procedure SetBackColor(AValue: TColor);
   protected
     procedure Paint; override;
     procedure Click; override;
@@ -33,6 +35,8 @@ type
     property Checked: Boolean read FChecked write SetChecked;
     { De kleur als hij aan staat (standaard groen). }
     property LitColor: TColor read FLitColor write SetLitColor;
+    { De kleur om de schakelaar; clNone (standaard) = die van de ouder. Voor een rij die oplicht. }
+    property BackColor: TColor read FBackColor write SetBackColor;
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
     property Visible;
     property Enabled;
@@ -44,6 +48,7 @@ constructor TLedSwitch.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FLitColor := TColor($28D228);                   // groen (BGR)
+  FBackColor := clNone;
   Width := 16;
   Height := 11;
 end;
@@ -77,6 +82,13 @@ begin
   Invalidate;
 end;
 
+procedure TLedSwitch.SetBackColor(AValue: TColor);
+begin
+  if FBackColor = AValue then Exit;
+  FBackColor := AValue;
+  Invalidate;
+end;
+
 procedure TLedSwitch.Click;
 begin
   inherited Click;
@@ -106,7 +118,10 @@ begin
     lBody := BGRA(lLit.red div 5, lLit.green div 5, lLit.blue div 5);
     lInner := BGRA(lLit.red div 4, lLit.green div 4, lLit.blue div 4);
   end;
-  FBmp.Fill(ColorToBGRA(ColorToRGB(Parent.Color)));
+  if FBackColor <> clNone then
+    FBmp.Fill(ColorToBGRA(ColorToRGB(FBackColor)))
+  else
+    FBmp.Fill(ColorToBGRA(ColorToRGB(Parent.Color)));
   FBmp.FillRoundRectAntialias(0.5, 0.5, Width - 1.5, Height - 1.5, 2, 2, BGRA(8, 8, 8));
   FBmp.FillRoundRectAntialias(2, 2, Width - 3, Height - 3, 1.5, 1.5, lBody);
   if FChecked then

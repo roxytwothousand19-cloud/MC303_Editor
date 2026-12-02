@@ -35,6 +35,7 @@ type
     procedure UpdateEnvelope;
   protected
     procedure Build; override;
+    function RowOf(const ABind: TBinding): Integer; override;
   public
     procedure RequestData; override;
     procedure ValuesChanged(AId: TMc303ParamId; APart: Integer); override;
@@ -45,6 +46,16 @@ type
 implementation
 
 {$R *.lfm}
+
+
+{ Een rij is een bron (mod, bend, CAf, PAf, CC1, CC2): de elf waarden ervan staan naast elkaar. }
+function TLfoPage.RowOf(const ABind: TBinding): Integer;
+begin
+  if (ABind.Id >= mpModPitch) and (ABind.Id <= mpCc2Lfo2Tva) then
+    Result := (Ord(ABind.Id) - Ord(mpModPitch)) div 11
+  else
+    Result := -1;
+end;
 
 const
   cAdsrId: array[0..2] of TMc303ParamId = (mpToneAttack, mpToneDecay, mpToneRelease);

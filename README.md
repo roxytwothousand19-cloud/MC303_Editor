@@ -54,6 +54,12 @@ current values, so the knobs go to where the unit is. Turning a knob sends the v
 and a value the MC-303 sends is shown on the knob without being sent back. The box at the bottom
 shows every message sent (TX) and received (RX) in hex, which helps when something does not answer.
 
+Hold the mouse over a knob, fader, switch, display or instrument box and the value display at the top
+shows its name and current value, without changing anything (when the mouse leaves, it shows the last
+changed value again). The whole row it belongs to also lights up in a lighter grey: the part on the
+mixer pages, the note on the drum page, the controller source (mod, bend, ...) in the LFO table. A page
+says what a row is by overriding `RowOf`; the controls and the lighter band are handled by `TMc303Page`.
+
 The knob at the top right chooses the page. Built so far:
 
 - **sys-effects**: delay/reverb and flanger/chorus (system parameters, which do not depend on the
@@ -220,7 +226,8 @@ fpc -Fu..\..\shared\rtmidi\rtmidi-dll -FE..\.build -FU..\.build ListMidiPorts.pa
 up on the right controls (also the instrument names and rhythm parts), the same parameter on two pages
 stays equal, a page asks for the right data when you open it (the drum rows are built only the first time),
 the drum map and the LFO part switch the knobs, the MIDI page shows the lines it is given and
-reports a click, scaling to 70% and back gives the exact starting layout (also for the drum rows built
+reports a click, the mouse over a control shows its value in the header and lights its row (mixer,
+LFO table, drum page), scaling to 70% and back gives the exact starting layout (also for the drum rows built
 later), and a user change is reported. It opens a window for a
 moment (needs the LCL, so it is built with lazbuild):
 

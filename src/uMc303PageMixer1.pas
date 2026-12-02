@@ -27,6 +27,7 @@ type
     procedure RefreshTone(APart: Integer);
   protected
     procedure Build; override;
+    function RowOf(const ABind: TBinding): Integer; override;
   public
     { Kiest een instrument voor een part: AValue is CC#00 * 128 + (PC - 1), zie uMc303Tones. Dit is
       wat het keuzemenu doet; het zet de naam in het vakje en meldt het als verandering door de
@@ -38,6 +39,16 @@ type
 implementation
 
 {$R *.lfm}
+
+
+{ Een rij is een part. }
+function TMixer1Page.RowOf(const ABind: TBinding): Integer;
+begin
+  if Mc303Params[ABind.Id].Scope = msPart then
+    Result := ABind.Part
+  else
+    Result := -1;
+end;
 
 const
   cRhythmTag = 100000;                // Tag van een ritmeset in het menu: cRhythmTag + PC

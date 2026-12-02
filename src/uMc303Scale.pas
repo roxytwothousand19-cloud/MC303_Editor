@@ -36,6 +36,10 @@ type
     property Percent: Integer read FPercent;
   end;
 
+const
+  { Een besturing met deze Tag wordt niet geschaald (de baan achter een oplichtende rij). }
+  cScaleSkipTag = -77;
+
 { AValue (op 100%) naar het percentage, afgerond. }
 function ScaleValue(AValue, APercent: Integer): Integer;
 
@@ -66,6 +70,7 @@ var
   i: Integer;
   lL, lT, lW, lH: Integer;
 begin
+  if ACtl.Tag = cScaleSkipTag then Exit;
   i := FCtls.IndexOf(ACtl);
   if i < 0 then
   begin

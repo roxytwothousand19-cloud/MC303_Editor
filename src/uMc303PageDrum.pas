@@ -35,6 +35,7 @@ type
     procedure RebindRows;
   protected
     procedure Build; override;
+    function RowOf(const ABind: TBinding): Integer; override;
   public
     procedure Activate; override;
     procedure RequestData; override;
@@ -43,6 +44,16 @@ type
 implementation
 
 {$R *.lfm}
+
+
+{ Een rij is een noot (de plek is kaart * 128 + noot). }
+function TDrumPage.RowOf(const ABind: TBinding): Integer;
+begin
+  if Mc303Params[ABind.Id].Scope = msDrum then
+    Result := ABind.Part mod MC303_DRUM_NOTES
+  else
+    Result := -1;
+end;
 
 const
   cFirstNote = 11;                    // de eerste en laatste noot van een ritmeset (B-1 t/m B8)

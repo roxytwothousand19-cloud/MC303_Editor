@@ -39,6 +39,9 @@ type
     (de adressen van opeenvolgende noten liggen naast elkaar, dus een opvraging volstaat). }
   TMc303NeedRangeEvent = procedure(Sender: TObject; AId: TMc303ParamId; ASlot, ACount: Integer) of object;
 
+  { De muis staat boven binding AIndex (het register houdt de plek bij), of is weg: AIndex is -1. }
+  TMc303HoverEvent = procedure(Sender: TObject; AIndex: Integer) of object;
+
   TBinding = record
     Id: TMc303ParamId;
     Part: Integer;
@@ -59,11 +62,15 @@ type
     FOnUserChange: TMc303ParamEvent;
     FOnNeedData: TMc303NeedEvent;
     FOnNeedRange: TMc303NeedRangeEvent;
+    FOnHover: TMc303HoverEvent;
     function GetBind(AIndex: Integer): TBinding;
     function GetCount: Integer;
     procedure KnobChange(Sender: TObject);
     procedure SwitchChange(Sender: TObject);
     procedure FaderChange(Sender: TObject);
+    procedure ControlEnter(Sender: TObject);
+    procedure ControlLeave(Sender: TObject);
+    procedure HookHover(AControl: TControl; AIndex: Integer);
   public
     constructor Create;
 
@@ -122,9 +129,14 @@ type
     property OnUserChange: TMc303ParamEvent read FOnUserChange write FOnUserChange;
     property OnNeedData: TMc303NeedEvent read FOnNeedData write FOnNeedData;
     property OnNeedRange: TMc303NeedRangeEvent read FOnNeedRange write FOnNeedRange;
+    { De muis komt boven een knop, fader, schakelaar, display of instrumentvakje (of verlaat het). }
+    property OnHover: TMc303HoverEvent read FOnHover write FOnHover;
   end;
 
 implementation
+
+type
+  TControlCrack = class(TControl);               // OnMouseEnter en OnMouseLeave zijn beschermd
 
 constructor TMc303Registry.Create;
 var
@@ -195,6 +207,7 @@ begin
   Result.Hint := Mc303Params[AId].Name;
   Result.SetValueSilent(CachedValue(AId, APart));
   NewBinding(AId, APart, Result, nil, nil);
+  HookHover(Result, Result.Tag);
   Result.OnChange := @KnobChange;
 end;
 
@@ -213,6 +226,7 @@ begin
   lIndex := NewBinding(AId, APart, nil, nil, nil);
   FBind[lIndex].Fader := Result;
   Result.Tag := lIndex;
+  HookHover(Result, lIndex);
   Result.OnChange := @FaderChange;
 end;
 
@@ -224,6 +238,7 @@ begin
   Result.Hint := Mc303Params[AId].Name;
   Result.SetCheckedSilent(CachedValue(AId, APart) <> 0);
   NewBinding(AId, APart, nil, Result, nil);
+  HookHover(Result, Result.Tag);
   Result.OnChange := @SwitchChange;
 end;
 
@@ -246,6 +261,7 @@ begin
   lIndex := NewBinding(mpToneNumber, APart, nil, nil, nil);
   FBind[lIndex].Box := Result;
   Result.Tag := lIndex;
+  HookHover(Result, lIndex);
   Result.OnClick := AOnClick;
   Result.Caption := ToneCaption(APart, CachedValue(mpToneNumber, APart));
 end;
@@ -267,6 +283,7 @@ begin
     lDisplay.Top := ATop + AHeight + 4;
     lDisplay.Value := Result.Value;
     FBind[Result.Tag].Display := lDisplay;
+    HookHover(lDisplay, Result.Tag);
   end;
 end;
 
@@ -288,6 +305,7 @@ begin
   lDisplay.SetBounds(ALeft + (cDial - lDisplay.Width) div 2, ATop + cDial + 3, lDisplay.Width, 16);
   lDisplay.Value := lKnob.Value;
   FBind[Result].Display := lDisplay;
+  HookHover(lDisplay, Result);
 end;
 
 function TMc303Registry.AddCell(AId: TMc303ParamId; APart, ALeft, ATop, ASize: Integer): Integer;
@@ -303,6 +321,7 @@ begin
   lDisplay.SetBounds(ALeft + (ASize - lDisplay.Width) div 2, ATop + ASize + 2, lDisplay.Width, 14);
   lDisplay.Value := lKnob.Value;
   FBind[Result].Display := lDisplay;
+  HookHover(lDisplay, Result);
 end;
 
 { ---- waarden ---- }
@@ -404,6 +423,27 @@ end;
 procedure TMc303Registry.FaderChange(Sender: TObject);
 begin
   ApplyValue((Sender as TFader).Tag, (Sender as TFader).Value);
+end;
+
+{ ---- de muis erboven ---- }
+
+procedure TMc303Registry.HookHover(AControl: TControl; AIndex: Integer);
+begin
+  AControl.Tag := AIndex;                       // een display krijgt hier zijn plek
+  TControlCrack(AControl).OnMouseEnter := @ControlEnter;
+  TControlCrack(AControl).OnMouseLeave := @ControlLeave;
+end;
+
+procedure TMc303Registry.ControlEnter(Sender: TObject);
+begin
+  if Assigned(FOnHover) then
+    FOnHover(Self, (Sender as TControl).Tag);
+end;
+
+procedure TMc303Registry.ControlLeave(Sender: TObject);
+begin
+  if Assigned(FOnHover) then
+    FOnHover(Self, -1);
 end;
 
 { ---- vragen aan de MC-303 ---- }

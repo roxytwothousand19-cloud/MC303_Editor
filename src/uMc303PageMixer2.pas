@@ -20,6 +20,7 @@ type
   TMixer2Page = class(TMc303Page)
   protected
     procedure Build; override;
+    function RowOf(const ABind: TBinding): Integer; override;
   public
     procedure RequestData; override;
   end;
@@ -27,6 +28,16 @@ type
 implementation
 
 {$R *.lfm}
+
+
+{ Een rij is een part. }
+function TMixer2Page.RowOf(const ABind: TBinding): Integer;
+begin
+  if Mc303Params[ABind.Id].Scope = msPart then
+    Result := ABind.Part
+  else
+    Result := -1;
+end;
 
 procedure TMixer2Page.Build;
 const

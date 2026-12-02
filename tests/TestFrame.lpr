@@ -10,7 +10,8 @@ program TestFrame;
 
 uses
   Interfaces, Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Buttons, uKnob, uFader, uMc303Sysex,
-  uMc303Tones, uMc303Registry, uMc303Frame, uMc303PageMidi, uMc303MidiChecks, uMc303Scale;
+  uMc303Tones, uMc303Registry, uMc303Frame, uMc303PageMidi, uMc303MidiChecks, uMc303Scale, uMc303Page, uMc303PageMixer1, uMc303PageLfo,
+  uMc303PageDrum, uSegDisplay, Graphics;
 
 type
   TSink = class
@@ -159,6 +160,10 @@ var
   lStatus: TMidiStatus;
   lKnob: TKnob;
   lW, lLeft, lTop: Integer;
+  lHead: TSegDisplay;
+  lMixer: TMixer1Page;
+  lLfoPage: TLfoPage;
+  lDrumPage: TDrumPage;
   lBefore, i: Integer;
 begin
   Application.Initialize;
@@ -360,6 +365,63 @@ begin
   Check('...en boven', IntToStr(lTop), IntToStr(lKnob.Top));
   Check('...en het scherm is weer 900 breed', '900', IntToStr(lFrame.ScaledWidth));
   Check('...en de drumknop is weer 22', '22', IntToStr(KnobWith(Mc303Params[mpDrumPanpot].Name, 1).Width));
+
+  // de muis boven een besturing: de kop toont zijn waarde en de rij licht op
+  lHead := nil;
+  lMixer := nil;
+  lLfoPage := nil;
+  lDrumPage := nil;
+  for i := 0 to gAll.Count - 1 do
+  begin
+    if (lHead = nil) and (TObject(gAll[i]) is TSegDisplay) then lHead := TSegDisplay(gAll[i]);
+    if TObject(gAll[i]) is TMixer1Page then lMixer := TMixer1Page(gAll[i]);
+    if TObject(gAll[i]) is TLfoPage then lLfoPage := TLfoPage(gAll[i]);
+    if TObject(gAll[i]) is TDrumPage then lDrumPage := TDrumPage(gAll[i]);
+  end;
+  lPage.Value := 1;
+  lFrame.SetParam(mpPartPan, 3, 100);
+  lFrame.SetParam(mpPartPan, 5, 20);
+  lKnob := KnobWith(Mc303Params[mpPartPan].Name, 3);       // de pan van part 3
+  Check('de kop heeft zijn display', 'True', BoolToStr(lHead <> nil, True));
+  Check('niets licht op voor de muis erboven is', '-1', IntToStr(lMixer.LitRow));
+  lKnob.Perform(CM_MOUSEENTER, 0, 0);
+  Check('boven de pan van part 3: de kop toont 100', '100', IntToStr(lHead.Value));
+  Check('...en part 3 licht op', '3', IntToStr(lMixer.LitRow));
+  Check('...de knop heeft de lichtere kleur', IntToStr(Integer(TColor($BCB8B8))), IntToStr(Integer(lKnob.Color)));
+  Check('...en de knop van part 5 niet', IntToStr(Integer(cPanelGrey)),
+    IntToStr(Integer(KnobWith(Mc303Params[mpPartPan].Name, 5).Color)));
+  KnobWith(Mc303Params[mpPartPan].Name, 5).Perform(CM_MOUSEENTER, 0, 0);   // naar een andere rij
+  Check('de kop toont de pan van part 5: 20', '20', IntToStr(lHead.Value));
+  Check('...en part 5 licht op', '5', IntToStr(lMixer.LitRow));
+  Check('...part 3 is weer gewoon', IntToStr(Integer(cPanelGrey)), IntToStr(Integer(lKnob.Color)));
+  lKnob := KnobWith(Mc303Params[mpPartPan].Name, 5);
+  lKnob.Perform(CM_MOUSELEAVE, 0, 0);
+  Application.ProcessMessages;
+  Check('de muis weg: niets licht op', '-1', IntToStr(lMixer.LitRow));
+  Check('...en de knop is weer gewoon', IntToStr(Integer(cPanelGrey)), IntToStr(Integer(lKnob.Color)));
+  // tussen twee besturingen van dezelfde rij gaan: geen flikkering (de rij blijft)
+  lKnob.Perform(CM_MOUSEENTER, 0, 0);
+  lKnob.Perform(CM_MOUSELEAVE, 0, 0);
+  lKnob.Perform(CM_MOUSEENTER, 0, 0);
+  Application.ProcessMessages;
+  Check('weggaan en meteen terug: de rij blijft oplichten', '5', IntToStr(lMixer.LitRow));
+  lKnob.Perform(CM_MOUSELEAVE, 0, 0);
+  Application.ProcessMessages;
+  // de LFO-tabel: een rij is een bron
+  lPage.Value := 3;
+  KnobWith('BEND Pitch Control', 1).Perform(CM_MOUSEENTER, 0, 0);
+  Check('LFO: de rij van bend (1)', '1', IntToStr(lLfoPage.LitRow));
+  KnobWith('BEND Pitch Control', 1).Perform(CM_MOUSELEAVE, 0, 0);
+  Application.ProcessMessages;
+  // de drum-setup: een rij is een noot
+  lPage.Value := 4;
+  lKnob := KnobWith(Mc303Params[mpDrumPanpot].Name, 1);
+  lKnob.Perform(CM_MOUSEENTER, 0, 0);
+  Check('drum: de eerste rij is noot 11', '11', IntToStr(lDrumPage.LitRow));
+  lKnob.Perform(CM_MOUSELEAVE, 0, 0);
+  Application.ProcessMessages;
+  Check('drum: weg', '-1', IntToStr(lDrumPage.LitRow));
+  lPage.Value := 0;
 
   WriteLn(gChecks - gFails, ' van ', gChecks, ' controles goed');
   lForm.Free;

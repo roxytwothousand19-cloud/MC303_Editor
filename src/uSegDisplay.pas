@@ -23,12 +23,14 @@ type
     FText: string;
     FZeroPad: Boolean;
     FLitColor: TColor;
+    FBackColor: TColor;
     FBmp: TBGRABitmap;
     procedure SetDigits(AValue: Integer);
     procedure SetValue(AValue: Integer);
     procedure SetText(const AValue: string);
     procedure SetZeroPad(AValue: Boolean);
     procedure SetLitColor(AValue: TColor);
+    procedure SetBackColor(AValue: TColor);
     procedure Refresh;
   protected
     procedure Paint; override;
@@ -45,6 +47,8 @@ type
     property ZeroPad: Boolean read FZeroPad write SetZeroPad;
     { De kleur van een brandend segment (standaard rood). }
     property LitColor: TColor read FLitColor write SetLitColor;
+    { De kleur buiten de afgeronde hoeken; clNone (standaard) = die van de ouder. Voor een rij die oplicht. }
+    property BackColor: TColor read FBackColor write SetBackColor;
     property Visible;
     property Enabled;
   end;
@@ -61,6 +65,7 @@ begin
   FDigits := 3;
   FZeroPad := True;
   FLitColor := TColor($1414E4);                   // rood (BGR)
+  FBackColor := clNone;
   FitToDigits;
   Height := cDefaultHeight;
 end;
@@ -119,6 +124,13 @@ begin
   Refresh;
 end;
 
+procedure TSegDisplay.SetBackColor(AValue: TColor);
+begin
+  if FBackColor = AValue then Exit;
+  FBackColor := AValue;
+  Refresh;
+end;
+
 procedure TSegDisplay.Paint;
 var
   lText: string;
@@ -137,7 +149,10 @@ begin
   if not Enabled then
     lLit := BGRA(lLit.red div 3 + 40, lLit.green div 3 + 40, lLit.blue div 3 + 40);
   // buiten de afgeronde hoeken: de kleur van de omgeving
-  FBmp.Fill(ColorToBGRA(ColorToRGB(Parent.Color)));
+  if FBackColor <> clNone then
+    FBmp.Fill(ColorToBGRA(ColorToRGB(FBackColor)))
+  else
+    FBmp.Fill(ColorToBGRA(ColorToRGB(Parent.Color)));
   DrawSegDisplay(FBmp, Rect(0, 0, Width, Height), lText, SegColorsFor(lLit));
   FBmp.Draw(Canvas, 0, 0, True);
 end;

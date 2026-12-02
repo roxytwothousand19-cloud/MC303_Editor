@@ -43,6 +43,8 @@ type
     FScaler: TMc303Scaler;
     FScale: Integer;
     FOnMidiCheckClick: TMidiCheckClickEvent;
+    FPinnedName: string;                         // wat de kop toont als de muis nergens boven staat
+    FPinnedValue: Integer;
     FMixer1: TMixer1Page;
     FPageKnob: TKnob;
     FValueName: TLabel;
@@ -54,6 +56,8 @@ type
     procedure AddPage(AIndex: Integer; APage: TMc303Page);
     procedure PageChange(Sender: TObject);
     procedure MidiCheckClick(Sender: TObject; AIndex: Integer);
+    procedure HoverChange(Sender: TObject; AIndex: Integer);
+    procedure ShowValue(AId: TMc303ParamId; APart, AValue: Integer; APin: Boolean);
     procedure UserChange(Sender: TObject; AId: TMc303ParamId; APart, AValue: Integer);
     procedure NeedData(Sender: TObject; AFirst, ALast: TMc303ParamId; APart: Integer);
     procedure NeedRange(Sender: TObject; AId: TMc303ParamId; ASlot, ACount: Integer);
@@ -101,6 +105,7 @@ begin
   FRegistry.OnUserChange := @UserChange;
   FRegistry.OnNeedData := @NeedData;
   FRegistry.OnNeedRange := @NeedRange;
+  FRegistry.OnHover := @HoverChange;
   BuildHeader;
   FMixer1 := TMixer1Page.Create(Self);
   AddPage(0, TEffectsPage.Create(Self));
@@ -257,27 +262,62 @@ end;
 procedure TMc303Frame.UserChange(Sender: TObject; AId: TMc303ParamId; APart, AValue: Integer);
 var
   i: Integer;
-  lName: string;
 begin
   for i := Low(FPages) to High(FPages) do
     FPages[i].ValuesChanged(AId, APart);
+  ShowValue(AId, APart, AValue, True);
+  if Assigned(FOnParamChange) then
+    FOnParamChange(Self, AId, APart, AValue);
+end;
 
+{ Zet naam en waarde in de kop. APin: dit is de laatst gewijzigde waarde, die de kop blijft tonen als de
+  muis nergens boven staat; anders is het de waarde onder de muis, die de kop alleen even toont. }
+procedure TMc303Frame.ShowValue(AId: TMc303ParamId; APart, AValue: Integer; APin: Boolean);
+var
+  lName: string;
+  lShown: Integer;
+begin
   lName := Mc303Params[AId].Name;
   if AId = mpToneNumber then
   begin
     lName := 'Instrument: ' + FRegistry.ToneCaption(APart, AValue);
-    FValueDisplay.Value := Mc303TonePc(AValue);           // het programmanummer
+    lShown := Mc303TonePc(AValue);                         // het programmanummer
   end
   else
-    FValueDisplay.Value := AValue;
+    lShown := AValue;
   if Mc303Params[AId].Scope = msDrum then
     lName := lName + Format('  (map %d, note %d %s)', [APart div MC303_DRUM_NOTES + 1,
       APart mod MC303_DRUM_NOTES, Mc303NoteName(APart mod MC303_DRUM_NOTES)])
   else if APart > 0 then
     lName := lName + '  (part ' + IntToStr(APart) + ')';
+  FValueDisplay.Value := lShown;
   FValueName.Caption := lName;
-  if Assigned(FOnParamChange) then
-    FOnParamChange(Self, AId, APart, AValue);
+  if APin then
+  begin
+    FPinnedName := lName;
+    FPinnedValue := lShown;
+  end;
+end;
+
+{ De muis staat boven een knop, fader, schakelaar, display of instrumentvakje: de kop toont zijn naam en
+  waarde (zonder iets te veranderen) en de rij licht op. Weggaan zet de kop terug. }
+procedure TMc303Frame.HoverChange(Sender: TObject; AIndex: Integer);
+var
+  i: Integer;
+  lBind: TBinding;
+begin
+  if (AIndex >= 0) and (AIndex < FRegistry.Count) then
+  begin
+    lBind := FRegistry.Bind[AIndex];
+    ShowValue(lBind.Id, lBind.Part, FRegistry.CachedValue(lBind.Id, lBind.Part), False);
+  end
+  else
+  begin
+    FValueName.Caption := FPinnedName;
+    FValueDisplay.Value := FPinnedValue;
+  end;
+  for i := Low(FPages) to High(FPages) do
+    FPages[i].Hover(AIndex);
 end;
 
 procedure TMc303Frame.NeedData(Sender: TObject; AFirst, ALast: TMc303ParamId; APart: Integer);

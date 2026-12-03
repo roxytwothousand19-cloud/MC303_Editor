@@ -1,2 +1,2 @@
-# Shell-scripts moeten LF-regeleinden houden, anders werkt bash ze niet (CRLF geeft "$: command not found").
+# Shell scripts must keep LF line endings, otherwise bash cannot run them (CRLF gives "command not found").
 *.sh text eol=lf

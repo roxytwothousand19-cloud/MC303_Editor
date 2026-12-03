@@ -17,7 +17,8 @@ unit uMc303Frame;
                                         ritme, assign en de ontvangstschakelaars;
     LFO/ADSR        uMc303PageLfo       een part tegelijk: golfvorm, tabel van 6 bronnen x 11 waarden, envelope;
     drum setup      uMc303PageDrum      per kaart en per noot de drum-instellingen;
-    MIDI setup      uMc303PageMidi      dezelfde regels als het MIDI-tabblad van de VSR-880 (de host levert ze).
+    MIDI setup      uMc303PageMidi      dezelfde regels als het MIDI-tabblad van de VSR-880 (de host levert ze);
+    patterns        uMc303PagePatterns  naslag: preset patterns, phrases en arpeggio-stijlen (geen MIDI).
   Een host kan ook alleen de pagina's laden die hij wil: maak ze met TXxxPage.Create, zet Parent en roep
   Setup met een TMc303Registry aan.
 
@@ -30,7 +31,7 @@ interface
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Graphics, uGlassButton, uKnob, uKnobPaint, uSegDisplay,
   uMc303Sysex, uMc303Tones, uMc303Registry, uMc303Page, uMc303PageEffects, uMc303PageMixer1,
-  uMc303PageMixer2, uMc303PageLfo, uMc303PageDrum, uMc303PageMidi, uMc303MidiChecks, uMc303Scale, uMc303Settings;
+  uMc303PageMixer2, uMc303PageLfo, uMc303PageDrum, uMc303PageMidi, uMc303PagePatterns, uMc303MidiChecks, uMc303Scale, uMc303Settings;
 
 type
   TMc303Frame = class(TFrame)
@@ -38,7 +39,7 @@ type
   private
     FRegistry: TMc303Registry;
     FHeader: TPanel;
-    FPages: array[0..5] of TMc303Page;
+    FPages: array[0..6] of TMc303Page;
     FMidi: TMidiPage;
     FScaler: TMc303Scaler;
     FScale: Integer;
@@ -47,7 +48,7 @@ type
     FPinnedValue: Integer;
     FMixer1: TMixer1Page;
     FPageKnob: TKnob;
-    FTabs: array[0..5] of TGlassButton;          // dezelfde keuze als de paginaknop, als tabbladen
+    FTabs: array[0..6] of TGlassButton;          // dezelfde keuze als de paginaknop, als tabbladen
     FValueName: TLabel;
     FValueDisplay: TSegDisplay;
     FOnParamChange: TMc303ParamEvent;
@@ -127,6 +128,7 @@ begin
   FMidi := TMidiPage.Create(Self);
   AddPage(5, FMidi);
   FMidi.OnCheckClick := @MidiCheckClick;
+  AddPage(6, TPatternsPage.Create(Self));
   FScale := 100;
   PageChange(nil);
 end;
@@ -177,7 +179,7 @@ begin
   FPageKnob.Parent := FHeader;
   FPageKnob.SetBounds(620, 2, 270, 80);
   FPageKnob.Style := ksSelector;
-  FPageKnob.SetRange(0, 5, 0);
+  FPageKnob.SetRange(0, 6, 0);
   FPageKnob.SetValueSilent(0);                 // SetRange houdt de oude waarde aan: begin vooraan
   FPageKnob.Labels.Add('sys-effects');
   FPageKnob.Labels.Add('mixer setup 1');
@@ -185,6 +187,7 @@ begin
   FPageKnob.Labels.Add('LFO/ADSR');
   FPageKnob.Labels.Add('drum setup');
   FPageKnob.Labels.Add('MIDI setup');
+  FPageKnob.Labels.Add('patterns');
   FPageKnob.OnChange := @PageChange;
   BuildTabs;
 end;
@@ -199,7 +202,7 @@ begin
   begin
     FTabs[i] := TGlassButton.Create(Self);
     FTabs[i].Parent := FHeader;
-    FTabs[i].SetBounds(16 + i * 96, 2, 94, 30);
+    FTabs[i].SetBounds(16 + i * 84, 2, 82, 30);
     FTabs[i].GroupIndex := 77;
     FTabs[i].AllowAllUp := False;
     FTabs[i].Caption := FPageKnob.Labels[i];

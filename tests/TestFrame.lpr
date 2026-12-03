@@ -11,7 +11,7 @@ program TestFrame;
 uses
   Interfaces, Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, uGlassButton, uKnob, uFader, uMc303Sysex,
   uMc303Tones, uMc303Registry, uMc303Frame, uMc303PageMidi, uMc303MidiChecks, uMc303Scale, uMc303Page, uMc303PageMixer1, uMc303PageLfo,
-  uMc303PageDrum, uSegDisplay, Graphics, uMc303Settings;
+  uMc303PageDrum, uSegDisplay, Graphics, uMc303Settings, uMc303PagePatterns, ComCtrls;
 
 type
   TSink = class
@@ -172,6 +172,7 @@ var
   lW, lLeft, lTop: Integer;
   lHead: TSegDisplay;
   lSetBox: TComboBox;
+  lPatterns: TPatternsPage;
   lList, lAfter: TStringList;
   lCount, lLoaded, lSkipped: Integer;
   lMixer: TMixer1Page;
@@ -198,7 +199,7 @@ begin
   // de paginakeuze
   lPage := nil;
   for i := 0 to gAll.Count - 1 do
-    if (TObject(gAll[i]) is TKnob) and (TKnob(gAll[i]).Max = 5) and (TKnob(gAll[i]).Labels.Count = 6) and (TKnob(gAll[i]).Labels[0] = 'sys-effects') then
+    if (TObject(gAll[i]) is TKnob) and (TKnob(gAll[i]).Max = 6) and (TKnob(gAll[i]).Labels.Count = 7) and (TKnob(gAll[i]).Labels[0] = 'sys-effects') then
       lPage := TKnob(gAll[i]);
   Check('de paginakeuze bestaat', 'True', BoolToStr(lPage <> nil, True));
   if lPage = nil then Halt(2);
@@ -434,6 +435,45 @@ begin
   lKnob.Perform(CM_MOUSELEAVE, 0, 0);
   Application.ProcessMessages;
   Check('drum: weg', '-1', IntToStr(lDrumPage.LitRow));
+  lPage.Value := 0;
+
+  // de pagina met de naslaglijsten
+  lPage.Value := 6;
+  Refresh(lForm);
+  lPatterns := nil;
+  for i := 0 to gAll.Count - 1 do
+    if TObject(gAll[i]) is TPatternsPage then lPatterns := TPatternsPage(gAll[i]);
+  Check('de patronenpagina bestaat en is zichtbaar', 'True', BoolToStr((lPatterns <> nil) and lPatterns.Visible, True));
+  Check('hij begint met de preset patterns: 133 regels', '133', IntToStr(lPatterns.List.Items.Count));
+  Check('...met 5 kolommen', '5', IntToStr(lPatterns.List.Columns.Count));
+  Check('de eerste regel is A-01', 'A-01', lPatterns.List.Items[0].Caption);
+  lButton := nil;
+  for i := 0 to gAll.Count - 1 do
+    if (TObject(gAll[i]) is TGlassButton) and (TGlassButton(gAll[i]).Caption = 'phrases') then
+      lButton := TGlassButton(gAll[i]);
+  lButton.Click;
+  Check('phrases: 211 regels', '211', IntToStr(lPatterns.List.Items.Count));
+  Check('...met 4 kolommen', '4', IntToStr(lPatterns.List.Columns.Count));
+  lPatterns.Search.Text := 'trip hop';
+  Check('zoeken op "trip hop" laat een deel zien', 'True',
+    BoolToStr((lPatterns.List.Items.Count > 50) and (lPatterns.List.Items.Count < 211), True));
+  lPatterns.Search.Text := 'zzzz';
+  Check('zoeken op iets dat er niet is: geen regels', '0', IntToStr(lPatterns.List.Items.Count));
+  lPatterns.Search.Text := '';
+  Check('zoekveld leeg: weer alles', '211', IntToStr(lPatterns.List.Items.Count));
+  lButton := nil;
+  for i := 0 to gAll.Count - 1 do
+    if (TObject(gAll[i]) is TGlassButton) and (TGlassButton(gAll[i]).Caption = 'arpeggio') then
+      lButton := TGlassButton(gAll[i]);
+  lButton.Click;
+  Check('arpeggio: 34 stijlen', '34', IntToStr(lPatterns.List.Items.Count));
+  lPatterns.Search.Text := 'reggae';
+  Check('zoeken op "reggae" geeft de stijl REGGAE', 'REGGAE', lPatterns.List.Items[0].Caption);
+  lPatterns.Search.Text := '';
+  lFrame.SetScale(70);
+  Check('op 70% zijn de kolommen smaller', 'True', BoolToStr(lPatterns.List.Columns[0].Width < 150, True));
+  lFrame.SetScale(100);
+  Check('terug op 100%: de eerste kolom is weer 150', '150', IntToStr(lPatterns.List.Columns[0].Width));
   lPage.Value := 0;
 
   // de drumpagina toont de geluidsnamen van een ritmeset

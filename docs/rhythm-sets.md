@@ -8,7 +8,7 @@ Jazz, Brush, Jungle, House, Techno 1, 2 and 3, Abstract and HipHop.
 
 The source is the text file `docs\rhythm-sets.txt`, one line per note:
 `note|mute group|name in the 12 sets`. The unit was made from it with a script, so change the text and
-make the unit again; do not edit the unit by hand.
+make the unit again with `bash tools/make_drums.sh`; do not edit the unit by hand.
 
 ## How the drum page uses it
 

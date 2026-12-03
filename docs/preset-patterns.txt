@@ -1,0 +1,134 @@
+# Preset pattern list (Owner's Manual pp. 94-95): number|tempo (BPM)|measures|name|author
+A-01|147.0|8|Goa Trance Pattern 1|MASA
+A-02|142.0|4|Goa Trance Pattern 2|MASA
+A-03|142.0|4|Goa Trance Pattern 3|MASA
+A-04|142.0|4|Goa Trance Pattern 4|MASA
+A-05|142.0|4|Goa Trance Pattern 5|MASA
+A-06|142.0|8|Goa Trance Pattern 6|MASA
+A-07|142.0|4|Goa Trance Pattern 7|MASA
+A-08|136.0|4|Goa Trance Pattern 8|MASA
+A-09|160.0|4|Goa Trance Pattern 9|MASA
+A-10|145.0|8|Goa Trance Pattern 10|MASA
+A-11|146.0|4|Goa Trance Pattern 11|MASA
+A-12|143.0|4|Goa Trance Pattern 12|MASA
+A-13|141.0|4|Goa Trance Pattern 13|MASA
+A-14|142.0|8|Goa Trance Pattern 14|MASA
+A-15|149.0|4|Goa Trance Pattern 15|MASA
+A-16|147.0|4|Goa Trance Pattern 16|MASA
+A-17|154.0|8|Goa Trance Pattern 17|MASA
+A-18|140.0|8|Goa Trance Pattern 18|MASA
+A-19|139.0|8|Goa Trance Pattern 19|MASA
+A-20|131.0|4|Goa Trance Pattern 20|MASA
+A-21|140.0|8|Goa Trance Pattern 21|MASA
+A-22|135.0|8|Goa Trance Pattern 22|MASA
+A-23|142.0|8|Goa Trance Break Pattern 1|MASA
+A-24|142.0|4|Goa Trance Break Pattern 2|MASA
+A-25|142.0|8|Goa Trance Break Pattern 3|MASA
+A-26|142.0|8|Goa Trance Break Pattern 4|MASA
+A-27|140.0|8|Goa Trance Break Pattern 5|MASA
+A-28|136.0|4|Goa Trance Break Pattern 6|MASA
+A-29|145.0|4|Trance Pattern 1|Ryeland Alison
+A-30|145.0|4|Trance Pattern 2|Ryeland Alison
+A-31|160.0|8|Trance Pattern 3|Ryeland Alison
+A-32|140.0|8|Trance Pattern 4|Ryeland Alison
+A-33|140.0|8|Trance Pattern 5|Ryeland Alison
+A-34|145.0|8|Trance Pattern 6|Ryeland Alison
+A-35|140.0|8|Trance Pattern 7|Ryeland Alison
+A-36|140.0|4|Trance Pattern 8|Ryeland Alison
+A-37|140.0|8|Trance Pattern 9|Ryeland Alison
+A-38|135.0|4|Trance Pattern 10|Ryeland Alison
+A-39|150.0|8|Trance Pattern 11|Ryeland Alison
+A-40|128.0|4|Trance Pattern 12|Sagawa
+A-41|150.0|8|Trance Pattern 13|GigBag
+A-42|144.0|8|Trance Pattern 14|GigBag
+A-43|147.0|8|Trance Pattern 15|GigBag
+A-44|168.0|8|Trance Pattern 16|GigBag
+A-45|185.0|8|Trance Pattern 17|GigBag
+A-46|160.0|4|Trance Break Pattern 1|Ryeland Alison
+A-47|140.0|4|Trance Break Pattern 2|Ryeland Alison
+A-48|145.0|4|Trance Break Pattern 3|Ryeland Alison
+A-49|135.0|4|Trance Break Pattern 4|Ryeland Alison
+A-50|140.0|4|Trance Break Pattern 5|Ryeland Alison
+B-01|119.0|8|Techno Pattern 1|GigBag
+B-02|141.0|8|Techno Pattern 2|GigBag
+B-03|131.0|8|Techno Pattern 3|GigBag/Terra
+B-04|130.0|8|Techno Pattern 4|GigBag
+B-05|153.0|8|Techno Pattern 5|GigBag
+B-06|131.0|8|Techno Pattern 6|GigBag/Terra
+B-07|122.0|8|Techno Pattern 7|GigBag
+B-08|115.0|8|Techno Pattern 8|GigBag
+B-09|120.0|8|House Pattern 1|GigBag
+B-10|133.0|8|House Pattern 2|GigBag/Terra
+B-11|130.0|4|House Pattern 3|GigBag
+B-12|121.0|4|House Pattern 4|MASA
+B-13|121.0|4|House Pattern 5|MASA
+B-14|123.0|4|House Pattern 6|MASA
+B-15|142.0|4|House Pattern 7|MASA
+B-16|128.0|4|House Pattern 8|MASA
+B-17|128.0|4|House Pattern 9|MASA
+B-18|121.0|4|House Pattern 10|MASA
+B-19|123.0|4|House Pattern 11|MASA
+B-20|120.0|4|House Pattern 12|MASA
+B-21|122.0|4|House Pattern 13|MASA
+B-22|122.0|4|House Pattern 14|MASA
+B-23|119.0|4|House Pattern 15|MASA
+B-24|122.0|4|House Pattern 16|MASA
+B-25|122.0|4|House Pattern 17|MASA
+B-26|121.0|4|House Pattern 18|MASA
+B-27|121.0|8|House Pattern 19|MASA
+B-28|121.0|8|House Pattern 20|MASA
+B-29|128.0|8|House Break Pattern 1|MASA
+B-30|128.0|8|House Break Pattern 2|MASA
+B-31|80.0|8|Hip Hop Pattern 1|GigBag
+B-32|91.0|4|Hip Hop Pattern 2|GigBag
+B-33|99.0|8|Hip Hop Pattern 3|GigBag
+B-34|94.0|4|Hip Hop Pattern 4|GigBag/Shige
+B-35|120.0|8|Hip Hop Pattern 5|Sagawa
+B-36|120.0|4|Hip Hop Pattern 6|Sagawa
+B-37|130.0|8|Jazz Funk Pattern 1|GigBag/Terra
+B-38|108.0|8|Jazz Funk Pattern 2|GigBag
+B-39|109.0|8|Jazz Funk Pattern 3|GigBag
+B-40|108.0|8|Jazz Funk Pattern 4|GigBag
+B-41|101.0|8|Jazz Funk Pattern 5|GigBag
+B-42|116.0|8|Jazz Funk Pattern 6|GigBag/Terra
+B-43|175.0|4|Jungle Pattern 1|Ryeland Alison
+B-44|165.0|4|Jungle Pattern 2|Ryeland Alison
+B-45|180.0|8|Jungle Pattern 3|Ryeland Alison
+B-46|180.0|4|Jungle Pattern 4|Ryeland Alison
+B-47|181.0|4|Jungle Pattern 5|Ryeland Alison
+B-48|180.0|4|Jungle Pattern 6|Ryeland Alison
+B-49|180.0|4|Jungle Pattern 7|Ryeland Alison
+B-50|175.0|4|Jungle Pattern 8|Ryeland Alison
+C-01|185.0|4|Jungle Pattern 9|Ryeland Alison
+C-02|190.0|8|Jungle Pattern 10|Ryeland Alison
+C-03|164.0|8|Jungle Pattern 11|MASA
+C-04|168.0|8|Jungle Pattern 12|MASA
+C-05|158.0|8|Jungle Pattern 13|MASA
+C-06|168.0|8|Jungle Pattern 14|GigBag
+C-07|176.0|8|Jungle Pattern 15|MASA
+C-08|158.0|8|Jungle Pattern 16|MASA
+C-09|158.0|8|Jungle Pattern 17|MASA
+C-10|158.0|16|Jungle Pattern 18|MASA
+C-11|181.0|8|Jungle Pattern 19|Sagawa
+C-12|165.0|4|Jungle Break Pattern 1|Ryeland Alison
+C-13|158.0|4|Jungle Break Pattern 2|MASA
+C-14|175.0|4|Jungle Break Pattern 3|Ryeland Alison
+C-15|175.0|4|Jungle Break Pattern 4|Ryeland Alison
+C-16|175.0|4|Jungle Break Pattern 5|Ryeland Alison
+C-17|165.0|4|Jungle Break Pattern 6|Ryeland Alison
+C-18|158.0|4|Jungle Break Pattern 7|MASA
+C-19|95.0|4|Trip Hop Pattern 1|Ryeland Alison
+C-20|80.0|4|Trip Hop Pattern 2|Ryeland Alison
+C-21|67.0|8|Trip Hop Pattern 3|Ryeland Alison
+C-22|90.0|4|Trip Hop Pattern 4|Ryeland Alison
+C-23|85.0|4|Trip Hop Pattern 5|Ryeland Alison
+C-24|80.0|8|Trip Hop Pattern 6|Ryeland Alison
+C-25|100.0|8|Trip Hop Pattern 7|Ryeland Alison
+C-26|65.0|4|Trip Hop Pattern 8|Ryeland Alison
+C-27|100.0|4|Trip Hop Pattern 9|Ryeland Alison
+C-28|80.0|8|Trip Hop Pattern 10|Ryeland Alison
+C-29|70.0|4|Trip Hop Break Pattern 1|Ryeland Alison
+C-30|90.0|2|Trip Hop Break Pattern 2|Ryeland Alison
+C-31|72.0|4|Trip Hop Break Pattern 3|Ryeland Alison
+C-32|92.0|4|Salsa Pattern|GigBag
+C-33|124.0|8|Samba Pattern|GigBag/Terra

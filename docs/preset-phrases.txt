@@ -1,0 +1,212 @@
+# Preset phrase list (Owner's Manual pp. 95-97): number|category|type|measures
+E-01|Goa Trance|Drums Pattern|2
+E-02|Goa Trance|Sound Effects|2
+E-03|Goa Trance|Shaker|2
+E-04|Goa Trance|Taiko|2
+E-05|Goa Trance|Sound Effects|2
+E-06|Goa Trance|Drums Pattern|2
+E-07|Goa Trance|Drums Pattern|2
+E-08|Goa Trance|Drums Pattern|2
+E-09|Goa Trance|Ostinato|2
+E-10|Goa Trance|Drums Pattern|2
+E-11|Goa Trance|Bass Line|2
+E-12|Goa Trance|Sound Effects|2
+E-13|Goa Trance|Drums Pattern|2
+E-14|Goa Trance|Drums Fill in|1
+E-15|Goa Trance|Drums Fill in|2
+E-16|Goa Trance|Drums Pattern|2
+E-17|Goa Trance|Cymbal Pattern|4
+E-18|Goa Trance|Voice|1
+E-19|Goa Trance|Drums Fill in|2
+E-20|Goa Trance|Drums Pattern|2
+E-21|Goa Trance|Phrase|2
+E-22|Goa Trance|Bass Line|2
+E-23|Hip Hop|Bass Line|4
+E-24|Hip Hop|EP Chords|4
+E-25|Hip Hop|Sound Effects|4
+E-26|Hip Hop|Drums Pattern|4
+E-27|Hip Hop|Drums Fill in|4
+E-28|House|Drums Fill in|1
+E-29|House|Drums Pattern|2
+E-30|House|Bass Line|2
+E-31|House|Drums Fill in|1
+E-32|House|Drums Pattern|2
+E-33|House|Tambourin Pattern|2
+E-34|House|Clavi Pattern|2
+E-35|House|Bass Line|2
+E-36|House|Drums Fill in|1
+E-37|House|Drums Pattern|2
+E-38|House|Clarinet Riff|2
+E-39|House|Horn Kick|2
+E-40|House|Horn Kick|2
+E-41|House|Bass Line|4
+E-42|House|Drums Pattern|2
+E-43|House|Riff|1
+E-44|House|Clavi Phrase|2
+E-45|House|Bass Line|2
+E-46|House|Drums Fill in|1
+E-47|House|Drums Pattern|2
+E-48|House|Hit|2
+E-49|House|Hit|2
+E-50|House|Piano Riff|2
+F-01|House|Piano Riff|2
+F-02|House|Drums Pattern|2
+F-03|House|Hit|2
+F-04|House|Horn Kick|1
+F-05|House|Horn Kick|1
+F-06|House|Bass Line|2
+F-07|House|Drums Pattern|2
+F-08|House|Snare Roll|8
+F-09|House|Horn Kick|1
+F-10|House|Bass Line|2
+F-11|House|Riff|1
+F-12|House|Riff|1
+F-13|House|Bass Line|2
+F-14|House|Bass Line|2
+F-15|House|Bass Line|2
+F-16|House|Drums Pattern|2
+F-17|House|Bass Line|2
+F-18|House|Line|2
+F-19|House|EP Chords|4
+F-20|House|Perc Pattern|2
+F-21|House|Drums Fill in|1
+F-22|House|Drums Pattern|2
+F-23|House|Bass Line|2
+F-24|House|EP Line|4
+F-25|House|Drums Pattern|2
+F-26|House|Drums Fill in|2
+F-27|House|Clavi Line|2
+F-28|House|El Drums Fill in|1
+F-29|House|Drums Pattern|2
+F-30|House|Drums Pattern|4
+F-31|House|Guitar Strum|4
+F-32|House|Bass Line|2
+F-33|House|EP Chords|2
+F-34|House|Bass Line|2
+F-35|House|Piano Chords|2
+F-36|House|Synth Line|2
+F-37|House|Tambourin Pattern|1
+F-38|House|Drums Pattern|4
+F-39|House|EP Chords|2
+F-40|House|EP Chords|2
+F-41|House|Bass Line|2
+F-42|House|Horn Kick|1
+F-43|House|Drums Pattern|2
+F-44|House|Drums Fill in|1
+F-45|Jungle|Synth Riff|2
+F-46|Jungle|Drums Fill in|1
+F-47|Jungle|Synth Riff|4
+F-48|Jungle|Snare Roll|1
+F-49|Jungle|Synth Riff|2
+F-50|Jungle|Drums Fill in|2
+G-01|Jungle|Drums Pattern|4
+G-02|Jungle|Drums Fill in|4
+G-03|Jungle|Drums Fill in|4
+G-04|Jungle|Drums Pattern|4
+G-05|Jungle|Drums Pattern|4
+G-06|Jungle|Pizz Riff|2
+G-07|Jungle|Drums Pattern|4
+G-08|Jungle|Drums Pattern|4
+G-09|Jungle|Snare Roll|1
+G-10|Jungle|Drums Fill in|1
+G-11|Jungle|Sound Effects|1
+G-12|Jungle|Hit|1
+G-13|Jungle|Drums Pattern|2
+G-14|Jungle|Oboe Riff|2
+G-15|Jungle|Thunder Hit|1
+G-16|Jungle|Drums Fill in|2
+G-17|Jungle|Bass Line|2
+G-18|Jungle|SE|2
+G-19|Jungle|SE|2
+G-20|Jungle|Drums Pattern|1
+G-21|Jungle|Drums Pattern|1
+G-22|Jungle|Snare Roll|1
+G-23|Jungle|Drums Pattern|4
+G-24|Jungle|Snare|4
+G-25|Jungle|Drums Pattern|2
+G-26|Jungle|Drums Fill in|2
+G-27|Jungle|Tabla|2
+G-28|Jungle|SE|1
+G-29|Jungle|Tom Echo|2
+G-30|Jungle|Bass Line|1
+G-31|Jungle|Bass Line|2
+G-32|Jungle|Melody Line|2
+G-33|Jungle|Organ Chord|2
+G-34|Jungle|Horn Kicks|2
+G-35|Jungle|Drums Pattern|2
+G-36|Jungle|Drums Fill in|2
+G-37|Jungle|Drums Pattern|8
+G-38|Jungle|Synth Line|4
+G-39|Jungle|Cymbal|2
+G-40|Jungle|Drums Pattern|2
+G-41|Jungle|Drums Fill in|2
+G-42|Salsa|Bass Line|4
+G-43|Salsa|Montuno|2
+G-44|Salsa|Horn Kick|1
+G-45|Salsa|Horn Kick|1
+G-46|Salsa|Flute Riff|1
+G-47|Salsa|Maracas|2
+G-48|Salsa|Perc Pattern|2
+G-49|Trip Hop|Drums Fill in|1
+G-50|Trip Hop|SE|2
+H-01|Trip Hop|Screem|1
+H-02|Trip Hop|Wah Wah Guit|2
+H-03|Trip Hop|Drums Pattern|2
+H-04|Trip Hop|Perc Fill in|2
+H-05|Trip Hop|BD Pattern|4
+H-06|Trip Hop|EP Phrase|1
+H-07|Trip Hop|Sound Effects|1
+H-08|Trip Hop|Drums Pattern|2
+H-09|Trip Hop|Perc Fill in|1
+H-10|Trip Hop|Wah Wah Guit|2
+H-11|Trip Hop|Drums Fill in|2
+H-12|Trip Hop|Bass Line|2
+H-13|Trip Hop|Drums Pattern|2
+H-14|Trip Hop|Drums Fill in|1
+H-15|Trip Hop|Disc Noise|8
+H-16|Trip Hop|Drums Pattern|4
+H-17|Trip Hop|Scratch|1
+H-18|Trip Hop|Drums Pattern|2
+H-19|Trip Hop|Perc Pattern|2
+H-20|Trip Hop|Drums Fill in|2
+H-21|Trip Hop|Drums Pattern|2
+H-22|Trip Hop|Drums Fill in|1
+H-23|Trip Hop|Drums Fill in|1
+H-24|Trip Hop|Drums Pattern|2
+H-25|Trip Hop|Drums Pattern|2
+H-26|Trip Hop|Drums Fill in|2
+H-27|Trip Hop|Drums Pattern|2
+H-28|Trip Hop|Drums Fill in|1
+H-29|Trip Hop|Ostinato|2
+H-30|Trip Hop|Bass Line|2
+H-31|Trip Hop|Drums Pattern|2
+H-32|Trip Hop|Drums Fill in|1
+H-33|Trip Hop|Sound Effects|2
+H-34|Trip Hop|Bass Line|2
+H-35|Trip Hop|Drums Pattern|2
+H-36|Trip Hop|Bass Line|2
+H-37|Trip Hop|Perc Pattern|2
+H-38|Trip Hop|Synth chord|2
+H-39|Trip Hop|Drums Pattern|4
+H-40|Trip Hop|Synth Riff|2
+H-41|Trip Hop|Drums Pattern|2
+H-42|Trip Hop|Perc Fill in|2
+H-43|Trip Hop|Bass Line|2
+H-44|Trip Hop|Drums Pattern|2
+H-45|Trip Hop|Drums Pattern|2
+H-46|Trip Hop|Bass Line /Pitch|2
+H-47|Trip Hop|Sound Effects /Porta|2
+H-48|Trip Hop|Riff|2
+H-49|Trip Hop|Drums Pattern|2
+H-50|Trip Hop|Tom Roll|1
+i-01|Trip Hop|Bass Line|2
+i-02|Trip Hop|Drums Pattern|2
+i-03|Trip Hop|Drums Pattern|2
+i-04|Trip Hop|Sound Effects|2
+i-05|Trip Hop|Sound Effects|1
+i-06|Trip Hop|Sound Effects|2
+i-07|Trip Hop|Drums Fill in|2
+i-08|Trip Hop|Drums Pattern|2
+i-09|Trip Hop|Sound Effects|2
+i-10|Trip Hop|Punch|2
+i-11|Trip Hop|Sound Effects|2

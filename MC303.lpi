@@ -117,6 +117,17 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
+        <Filename Value="src\uMc303Patterns.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="src\uMc303PagePatterns.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="PatternsPage"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Frame"/>
+      </Unit>
+      <Unit>
         <Filename Value="src\uMc303Sysex.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>

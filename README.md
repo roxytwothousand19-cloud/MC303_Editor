@@ -111,6 +111,15 @@ The tabs at the top (or the knob at the top right, which stays in step with them
   other lines it repeats the test (an Identity Request and a system parameter). The editor shows this
   page when it starts. The frame draws it from the lines the host gives it (`SetMidiChecks`, made by
   `uMc303MidiChecks` from the state of the connection) and does not open MIDI itself.
+- **patterns** (reference): the preset patterns (A-01 to C-33: tempo, measures, name, author), the preset
+  phrases (E-01 to i-11: category, type, measures) and the arpeggio styles (style, motifs, beat pattern,
+  accent and shuffle rate) from the manual (pp. 94-98), in lists you can search. Click an arpeggio style
+  to read the motifs it allows in full. These are lists to look at: patterns, songs and the arpeggiator
+  work in Normal mode (not in Sound Module mode, which this editor is for) and the Roland notes have no
+  SysEx addresses for them, so nothing is sent to the MC-303. The data is in
+  `docs\preset-patterns.txt`, `docs\preset-phrases.txt` and `docs\arpeggio-styles.txt`; make
+  `src\uMc303Patterns.pas` again from them with `bash tools/make_presets.sh`. Like the rhythm set names,
+  the manual pages are scans that were read by eye, so a few details may be wrong.
 
 The ports can still be chosen with the boxes in the bar at the top. The **size** box there shows the
 whole editor at 100%, 85% or 70% of its design size (see "Scaling" below); the choice is remembered in
@@ -159,6 +168,7 @@ unit of its own, so a page can be built, tested and loaded in a host without the
 | LFO/ADSR | `uMc303PageLfo` | `TLfoPage` |
 | drum setup | `uMc303PageDrum` | `TDrumPage` |
 | MIDI setup | `uMc303PageMidi` | `TMidiPage` |
+| patterns | `uMc303PagePatterns` | `TPatternsPage` |
 
 All pages inherit from `TMc303Page` (`uMc303Page`), which has `Build` (put the controls down),
 `Activate` (the page is shown), `RequestData` (ask the unit for what is in view) and `ValuesChanged`
@@ -244,6 +254,7 @@ fpc -Fu..\src -FE..\.build -FU..\.build TestFaderModel.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestMidiChecks.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestDrums.pas
 fpc -Fu..\src -Fu..\..\shared -FE..\.build -FU..\.build TestSettings.pas
+fpc -Fu..\src -FE..\.build -FU..\.build TestPatterns.pas
 fpc -Fu..\..\shared\rtmidi\rtmidi-dll -FE..\.build -FU..\.build ListMidiPorts.pas
 ```
 
@@ -263,6 +274,8 @@ fpc -Fu..\..\shared\rtmidi\rtmidi-dll -FE..\.build -FU..\.build ListMidiPorts.pa
   the order of the sets and a number of names that could be read clearly from the manual).
 - `TestSettings` checks the settings file: the lines, that every parameter reads back (lowest and
   highest value), that no two parameter names clash, and what happens with invalid lines and headers.
+- `TestPatterns` checks the reference lists (the counts, the numbering, the ranges and some entries that
+  could be read clearly from the manual).
 - `ListMidiPorts` lists the MIDI ports through the shared RtMidi.
 
 `TestFrame` builds the whole screen without MIDI and checks the pages: values set with `SetParam` end

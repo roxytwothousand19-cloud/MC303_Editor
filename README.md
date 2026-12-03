@@ -127,6 +127,10 @@ The tabs at the top (or the knob at the top right, which stays in step with them
   `docs\preset-patterns.txt`, `docs\preset-phrases.txt` and `docs\arpeggio-styles.txt`; make
   `src\uMc303Patterns.pas` again from them with `bash tools/make_presets.sh`. Like the rhythm set names,
   the manual pages are scans that were read by eye, so a few details may be wrong.
+- **scale tune**: for the part chosen with the buttons 1-16 at the top, a knob for each of the twelve
+  notes (C to B) to fine-tune it in every octave, -64 to +63 cent (the value 40H is 0 cent, equal
+  temperament, the default). The cents are shown under each knob. Three buttons set an example tuning
+  from the manual (p. 114) for the shown part: equal, just (keynote C) and Arabian.
 
 The ports can still be chosen with the boxes in the bar at the top. The **size** box there shows the
 whole editor at 100%, 85% or 70% of its design size (see "Scaling" below); the choice is remembered in
@@ -176,6 +180,7 @@ unit of its own, so a page can be built, tested and loaded in a host without the
 | drum setup | `uMc303PageDrum` | `TDrumPage` |
 | MIDI setup | `uMc303PageMidi` | `TMidiPage` |
 | patterns | `uMc303PagePatterns` | `TPatternsPage` |
+| scale tune | `uMc303PageScale` | `TScalePage` |
 
 All pages inherit from `TMc303Page` (`uMc303Page`), which has `Build` (put the controls down),
 `Activate` (the page is shown), `RequestData` (ask the unit for what is in view) and `ValuesChanged`

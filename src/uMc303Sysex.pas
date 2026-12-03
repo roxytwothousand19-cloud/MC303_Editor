@@ -71,6 +71,9 @@ type
     mpDrumPlayNote, mpDrumLevel, mpDrumAssignGroup, mpDrumPanpot, mpDrumReverbSend,
     mpDrumChorusSend, mpDrumRxNoteOff, mpDrumRxNoteOn,
     mpLfoWaveform,
+    // scale tuning: per part 12 bytes (C t/m B), in cent, 40H is 0
+    mpScaleTuningC, mpScaleTuningCs, mpScaleTuningD, mpScaleTuningDs, mpScaleTuningE, mpScaleTuningF,
+    mpScaleTuningFs, mpScaleTuningG, mpScaleTuningGs, mpScaleTuningA, mpScaleTuningAs, mpScaleTuningB,
     // de controller-instellingen per bron, elk 11 waarden in de volgorde van TMc303Ctl
     mpModPitch, mpModCutoff, mpModAmp, mpModLfo1Rate, mpModLfo1Pitch, mpModLfo1Tvf, mpModLfo1Tva,
     mpModLfo2Rate, mpModLfo2Pitch, mpModLfo2Tvf, mpModLfo2Tva,
@@ -102,7 +105,7 @@ type
 const
   { De parameters tot en met de LFO-golfvorm. Mc303Params (hieronder) is deze tabel plus de
     controller-instellingen. }
-  cBaseParams: array[mpMasterTune..mpLfoWaveform] of TMc303Param = (
+  cBaseParams: array[mpMasterTune..mpScaleTuningB] of TMc303Param = (
     // 4 nibbles (00 04 00 00 = 0 cent): waarde 018H..7E8H, (waarde - 400H) / 10 is het aantal cent
     (Name: 'Master Tune';           Scope: msSystem; Third: 0; Offset: $00; Min: $018; Max: $7E8; Default: $400),
     (Name: 'Master Volume';         Scope: msSystem; Third: 0; Offset: $04; Min: 0;  Max: 127; Default: 127),
@@ -196,7 +199,21 @@ const
     (Name: 'Drum Chorus Send';      Scope: msDrum; Third: 6; Offset: 0; Min: 0; Max: 127; Default: 127),
     (Name: 'Drum Rx. Note Off';     Scope: msDrum; Third: 7; Offset: 0; Min: 0; Max: 1;   Default: 1),
     (Name: 'Drum Rx. Note On';      Scope: msDrum; Third: 8; Offset: 0; Min: 0; Max: 1;   Default: 1),
-    (Name: 'LFO Wave Form';         Scope: msPart; Third: 1; Offset: $39; Min: 0;  Max: 5;   Default: 0)
+    (Name: 'LFO Wave Form';         Scope: msPart; Third: 1; Offset: $39; Min: 0;  Max: 5;   Default: 0),
+
+    // scale tuning: -64..+63 cent, data 00H..7FH, 40H = 0 cent (blz. 109); per noot in elke octaaf
+    (Name: 'Scale Tuning C';        Scope: msPart; Third: 1; Offset: $40; Min: 0;  Max: 127; Default: $40),
+    (Name: 'Scale Tuning C#';       Scope: msPart; Third: 1; Offset: $41; Min: 0;  Max: 127; Default: $40),
+    (Name: 'Scale Tuning D';        Scope: msPart; Third: 1; Offset: $42; Min: 0;  Max: 127; Default: $40),
+    (Name: 'Scale Tuning D#';       Scope: msPart; Third: 1; Offset: $43; Min: 0;  Max: 127; Default: $40),
+    (Name: 'Scale Tuning E';        Scope: msPart; Third: 1; Offset: $44; Min: 0;  Max: 127; Default: $40),
+    (Name: 'Scale Tuning F';        Scope: msPart; Third: 1; Offset: $45; Min: 0;  Max: 127; Default: $40),
+    (Name: 'Scale Tuning F#';       Scope: msPart; Third: 1; Offset: $46; Min: 0;  Max: 127; Default: $40),
+    (Name: 'Scale Tuning G';        Scope: msPart; Third: 1; Offset: $47; Min: 0;  Max: 127; Default: $40),
+    (Name: 'Scale Tuning G#';       Scope: msPart; Third: 1; Offset: $48; Min: 0;  Max: 127; Default: $40),
+    (Name: 'Scale Tuning A';        Scope: msPart; Third: 1; Offset: $49; Min: 0;  Max: 127; Default: $40),
+    (Name: 'Scale Tuning A#';       Scope: msPart; Third: 1; Offset: $4A; Min: 0;  Max: 127; Default: $40),
+    (Name: 'Scale Tuning B';        Scope: msPart; Third: 1; Offset: $4B; Min: 0;  Max: 127; Default: $40)
   );
 
 var

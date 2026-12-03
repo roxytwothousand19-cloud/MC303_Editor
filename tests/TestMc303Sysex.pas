@@ -293,6 +293,22 @@ begin
     BoolToStr(Mc303FindParam(RolandAddr([$00, $40, $01, $19]), lId, lPart), 'ja', 'nee') + ' ' +
     BoolToStr(lId = mpVoiceReserve9, 'deel 9', '?') + ' ' + IntToStr(lPart), 'ja deel 9 0');
   CheckSetRaises('Voice Reserve boven 28', Mc303VoiceReserveId(3), 0, 29);
+
+  { Scale Tuning: per part 12 bytes op 00 40 1x 40..4B, 40H is 0 cent (MIDI Implementation blz. 109) }
+  Check('Scale Tuning C deel 1', IntToHex(RolandAddr([$00, $40, $18, $40]), 8),
+    IntToHex(Mc303Addr(mpScaleTuningC, 1), 8));
+  Check('Scale Tuning B deel 1', IntToHex(RolandAddr([$00, $40, $18, $4B]), 8),
+    IntToHex(Mc303Addr(mpScaleTuningB, 1), 8));
+  Check('Scale Tuning A deel 10 (blok 19H)', IntToHex(RolandAddr([$00, $40, $19, $49]), 8),
+    IntToHex(Mc303Addr(mpScaleTuningA, 10), 8));
+  Check('12 noten in een opvraging', '12', IntToStr(Mc303RangeSize(mpScaleTuningC, mpScaleTuningB)));
+  Check('0 cent is 40H', '64', IntToStr(Mc303Params[mpScaleTuningG].Default));
+  Check('Scale Tuning E op -14 cent (32H): DT1', 'F0 41 10 00 03 12 00 40 18 44 32 32 F7',
+    Hex(Mc303SetParam($10, mpScaleTuningE, 1, $40 - 14)));
+  Check('het adres van Scale Tuning F# deel 1 geeft de parameter terug',
+    BoolToStr(Mc303FindParam(RolandAddr([$00, $40, $18, $46]), lId, lPart), 'ja', 'nee') + ' ' +
+    BoolToStr(lId = mpScaleTuningFs, 'F#', '?') + ' ' + IntToStr(lPart), 'ja F# 1');
+  CheckSetRaises('Scale Tuning boven +63 cent', mpScaleTuningC, 1, 128);
   lValue := 0;
   for lPart := 1 to MC303_PARTS do
     Inc(lValue, Mc303Params[Mc303VoiceReserveId(lPart)].Default);

@@ -132,6 +132,13 @@
         <ResourceBaseClass Value="Frame"/>
       </Unit>
       <Unit>
+        <Filename Value="src\uMc303PageScale.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="ScalePage"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Frame"/>
+      </Unit>
+      <Unit>
         <Filename Value="src\uMc303Sysex.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>

@@ -212,7 +212,7 @@ begin
   // de paginakeuze
   lPage := nil;
   for i := 0 to gAll.Count - 1 do
-    if (TObject(gAll[i]) is TKnob) and (TKnob(gAll[i]).Max = 6) and (TKnob(gAll[i]).Labels.Count = 7) and (TKnob(gAll[i]).Labels[0] = 'sys-effects') then
+    if (TObject(gAll[i]) is TKnob) and (TKnob(gAll[i]).Max = 7) and (TKnob(gAll[i]).Labels.Count = 8) and (TKnob(gAll[i]).Labels[0] = 'sys-effects') then
       lPage := TKnob(gAll[i]);
   Check('de paginakeuze bestaat', 'True', BoolToStr(lPage <> nil, True));
   if lPage = nil then Halt(2);
@@ -324,7 +324,7 @@ begin
   // een ander part kiezen: de cellen koppelen om en het nieuwe part wordt opgevraagd
   lButton := nil;
   for i := 0 to gAll.Count - 1 do
-    if (TObject(gAll[i]) is TGlassButton) and (TGlassButton(gAll[i]).Caption = '2') then
+    if (TObject(gAll[i]) is TGlassButton) and (TGlassButton(gAll[i]).Caption = '2') and (TGlassButton(gAll[i]).Parent is TLfoPage) then
       lButton := TGlassButton(gAll[i]);
   Check('de partknop 2 bestaat', 'True', BoolToStr(lButton <> nil, True));
   lSink.Needs := 0;
@@ -336,7 +336,7 @@ begin
   Check('een nieuw part laat de waarde van part 1 niet zien', '64', KnobValue('PAf LFO1 Rate Control', 1));
   lButton := nil;
   for i := 0 to gAll.Count - 1 do
-    if (TObject(gAll[i]) is TGlassButton) and (TGlassButton(gAll[i]).Caption = '1') then
+    if (TObject(gAll[i]) is TGlassButton) and (TGlassButton(gAll[i]).Caption = '1') and (TGlassButton(gAll[i]).Parent is TLfoPage) then
       lButton := TGlassButton(gAll[i]);
   lButton.Click;
   Check('terug naar part 1: zijn BEND pitch', '68', KnobValue('BEND Pitch Control', 1));
@@ -624,6 +624,37 @@ begin
   lFrame.SetParam(Mc303VoiceReserveId(1), 0, 6);
   lFrame.SetParam(Mc303VoiceReserveId(2), 0, 2);
   Check('terug naar 24', 'True', BoolToStr(LabelWith('total 24 of 28') <> nil, True));
+
+  // de scale tuning-pagina
+  lPage.Value := 7;
+  lButton := nil;
+  for i := 0 to gAll.Count - 1 do
+    if (TObject(gAll[i]) is TGlassButton) and (TGlassButton(gAll[i]).Caption = 'scale tune') then
+      lButton := TGlassButton(gAll[i]);
+  Check('er is een tabblad scale tuning dat bij de paginaknop hoort', 'True', BoolToStr(lButton.Down, True));
+  Check('twaalf knoppen, een per noot', 'True', BoolToStr((KnobWith('Scale Tuning C', 1) <> nil) and
+    (KnobWith('Scale Tuning B', 1) <> nil), True));
+  Check('de knop loopt van 0 tot 127 en begint op 64', '0 127 64', IntToStr(KnobWith('Scale Tuning E', 1).Min) +
+    ' ' + IntToStr(KnobWith('Scale Tuning E', 1).Max) + ' ' + IntToStr(KnobWith('Scale Tuning E', 1).Value));
+  Check('...en toont 0 cent', 'True', BoolToStr(LabelWith('0') <> nil, True));
+  lFrame.SetParam(mpScaleTuningD, 1, $40 + 4);
+  lFrame.SetParam(mpScaleTuningE, 1, $40 - 14);
+  Check('part 1: D op +4 cent', '68', IntToStr(KnobWith('Scale Tuning D', 1).Value));
+  Check('...en E op -14 cent', 'True', BoolToStr(LabelWith('-14') <> nil, True));
+  lBefore := lSink.Params;
+  KnobWith('Scale Tuning F', 1).Value := $40 + 7;
+  Check('een draai wordt gemeld voor part 1 (waarde 71)', 'True 1 71 ' + IntToStr(lBefore + 1),
+    BoolToStr(lSink.LastId = mpScaleTuningF, True) + ' ' + IntToStr(lSink.LastPart) + ' ' +
+    IntToStr(lSink.LastValue) + ' ' + IntToStr(lSink.Params));
+  for i := 0 to gAll.Count - 1 do
+    if (TObject(gAll[i]) is TGlassButton) and (TGlassButton(gAll[i]).Caption = 'just (C)') then
+      lButton := TGlassButton(gAll[i]);
+  lBefore := lSink.Params;
+  lButton.Click;                                                     // de zuivere stemming voor part 1
+  Check('"just (C)": de A staat op -16 cent (48)', '48', IntToStr(KnobWith('Scale Tuning A', 1).Value));
+  Check('...en de Es op +16 (80)', '80', IntToStr(KnobWith('Scale Tuning D#', 1).Value));
+  Check('...en elke wijziging is gemeld (9 noten veranderden)', '9', IntToStr(lSink.Params - lBefore));
+  lPage.Value := 1;
 
   // het ontvangstkanaal per part (mixer setup 1)
   lRx := nil;

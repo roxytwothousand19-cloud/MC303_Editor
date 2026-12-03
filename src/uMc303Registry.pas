@@ -199,6 +199,7 @@ begin
   Result.Transparent := False;
   Result.Color := clBlack;
   Result.Font.Color := clWhite;
+  Result.Font.Quality := fqAntialiased;          // geen ClearType: wit op zwart krijgt dan oranje en blauwe randjes
   Result.Layout := tlCenter;
   if (ASize > 0) and (ASize <= 8) then
     Result.Height := 14;
@@ -211,6 +212,7 @@ begin
   Result.Transparent := False;
   Result.Color := clWhite;
   Result.Font.Color := clBlack;
+  Result.Font.Quality := fqAntialiased;
   Result.Layout := tlCenter;
 end;
 

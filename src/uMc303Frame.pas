@@ -31,7 +31,7 @@ interface
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Graphics, uGlassButton, uKnob, uKnobPaint, uSegDisplay,
   uMc303Sysex, uMc303Tones, uMc303Registry, uMc303Page, uMc303PageEffects, uMc303PageMixer1,
-  uMc303PageMixer2, uMc303PageLfo, uMc303PageDrum, uMc303PageMidi, uMc303PagePatterns, uMc303MidiChecks, uMc303Scale, uMc303Settings;
+  uMc303PageMixer2, uMc303PageLfo, uMc303PageDrum, uMc303PageMidi, uMc303PagePatterns, uMc303MidiChecks, uScaler, uMc303Settings;
 
 type
   TMc303Frame = class(TFrame)
@@ -41,7 +41,7 @@ type
     FHeader: TPanel;
     FPages: array[0..6] of TMc303Page;
     FMidi: TMidiPage;
-    FScaler: TMc303Scaler;
+    FScaler: TScaler;
     FScale: Integer;
     FOnMidiCheckClick: TMidiCheckClickEvent;
     FPinnedName: string;                         // wat de kop toont als de muis nergens boven staat
@@ -332,7 +332,7 @@ begin
   if APercent > 200 then APercent := 200;
   FScale := APercent;
   if FScaler = nil then
-    FScaler := TMc303Scaler.Create;
+    FScaler := TScaler.Create;
   FScaler.Apply(FHeader, APercent);              // de kop
   FHeader.Height := ScaleValue(84, APercent);
   for i := Low(FPages) to High(FPages) do

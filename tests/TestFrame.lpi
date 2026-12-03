@@ -94,11 +94,11 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\src\uMc303Scale.pas"/>
+        <Filename Value="..\..\shared\controls\uScaler.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\src\uGlassButton.pas"/>
+        <Filename Value="..\..\shared\controls\uGlassButton.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
@@ -129,27 +129,27 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\src\uKnobModel.pas"/>
+        <Filename Value="..\..\shared\controls\uKnobModel.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\src\uKnobPaint.pas"/>
+        <Filename Value="..\..\shared\controls\uKnobPaint.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\src\uKnob.pas"/>
+        <Filename Value="..\..\shared\controls\uKnob.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\src\uSegModel.pas"/>
+        <Filename Value="..\..\shared\controls\uSegModel.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\src\uSegPaint.pas"/>
+        <Filename Value="..\..\shared\controls\uSegPaint.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\src\uSegDisplay.pas"/>
+        <Filename Value="..\..\shared\controls\uSegDisplay.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
@@ -157,27 +157,27 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\src\uLedSwitch.pas"/>
+        <Filename Value="..\..\shared\controls\uLedSwitch.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\src\uEnvelopeModel.pas"/>
+        <Filename Value="..\..\shared\controls\uEnvelopeModel.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\src\uEnvelopeView.pas"/>
+        <Filename Value="..\..\shared\controls\uEnvelopeView.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\src\uFaderModel.pas"/>
+        <Filename Value="..\..\shared\controls\uFaderModel.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\src\uFaderPaint.pas"/>
+        <Filename Value="..\..\shared\controls\uFaderPaint.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\src\uFader.pas"/>
+        <Filename Value="..\..\shared\controls\uFader.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
     </Units>
@@ -190,7 +190,7 @@
     </Target>
     <SearchPaths>
       <IncludeFiles Value="$(ProjOutDir)"/>
-      <OtherUnitFiles Value="..\src;..\..\shared;..\..\..\lazarus-packages\bgrabitmap\bgrabitmap"/>
+      <OtherUnitFiles Value="..\src;..\..\shared;..\..\shared\controls;..\..\..\lazarus-packages\bgrabitmap\bgrabitmap"/>
       <UnitOutputDirectory Value="..\.build\libframe\$(TargetCPU)-$(TargetOS)"/>
     </SearchPaths>
     <Linking>

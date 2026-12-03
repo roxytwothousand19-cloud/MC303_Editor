@@ -16,13 +16,13 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, ExtCtrls, Graphics, uKnob, uFader, uSegDisplay, uLedSwitch,
-  uMc303Sysex, uMc303Registry, uMc303Scale;
+  uMc303Sysex, uMc303Registry, uScaler;
 
 type
   TMc303Page = class(TFrame)
   private
     FRegistry: TMc303Registry;
-    FScaler: TMc303Scaler;
+    FScaler: TScaler;
     FScale: Integer;
     FBand: TShape;                              // de lichtere baan achter de rij waar de muis boven staat
     FLit: TFPList;                              // de besturingen die nu op de baan staan
@@ -44,7 +44,7 @@ type
     { Koppelt de pagina aan het register en bouwt hem. Roep dit aan nadat Parent gezet is. }
     destructor Destroy; override;
     procedure Setup(ARegistry: TMc303Registry);
-    { Schaalt de pagina naar een percentage van het ontwerp (100 = zoals ontworpen). Zie uMc303Scale. }
+    { Schaalt de pagina naar een percentage van het ontwerp (100 = zoals ontworpen). Zie uScaler. }
     procedure SetScale(APercent: Integer); virtual;
     { De pagina wordt getoond (door de gebruiker gekozen): bouw wat nog moet en vraag wat in beeld is. }
     procedure Activate; virtual;
@@ -88,7 +88,7 @@ end;
 procedure TMc303Page.SetScale(APercent: Integer);
 begin
   if FScaler = nil then
-    FScaler := TMc303Scaler.Create;
+    FScaler := TScaler.Create;
   FScale := APercent;
   FScaler.Apply(Self, APercent);
 end;

@@ -12,7 +12,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ComCtrls, Graphics, uGlassButton, uMc303Patterns,
-  uMc303Registry, uMc303Scale, uMc303Page;
+  uMc303Registry, uScaler, uMc303Page;
 
 type
   TPatternsMode = (pmPatterns, pmPhrases, pmArpeggio);

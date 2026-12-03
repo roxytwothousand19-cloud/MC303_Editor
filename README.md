@@ -8,8 +8,9 @@ hosted inside the VSR-880 recorder software.
 
 ## Shared code (RolandSysShared)
 
-The Roland SysEx code (`uRolandSysEx`) and RtMidi (the Pascal binding, DLLs and static libraries)
-live in a separate repository,
+The Roland SysEx code (`uRolandSysEx`, `uRolandChannel`), RtMidi (the Pascal binding, DLLs and static
+libraries) and the reusable controls (knob, fader, LED display, glass button, ...) live in a separate
+repository,
 [RolandSysShared](https://codeberg.org/RamonvanderSluis/RolandSysShared), which is shared with the
 VSR-880 recorder software. It is not part of this repository, so clone it as a folder named
 `shared`, next to this project:
@@ -20,8 +21,8 @@ delphi\
   MC303_V2\        <- this project
 ```
 
-The project expects it at `..\shared` (the unit search path in `MC303.lpi` has `..\shared` and
-`..\shared\rtmidi\rtmidi-dll`). `RtMidi.pas` finds `rtmidi.dll` in `shared\rtmidi\rtmidi-dll\Win32`
+The project expects it at `..\shared` (the unit search path in `MC303.lpi` has `..\shared`,
+`..\shared\controls` and `..\shared\rtmidi\rtmidi-dll`). `RtMidi.pas` finds `rtmidi.dll` in `shared\rtmidi\rtmidi-dll\Win32`
 by itself when you run the program from the IDE or from `bin\`.
 
 ## Building
@@ -183,61 +184,22 @@ with `Registry.AddKnob`, `CreateKnob`, `CreateFader`, `CreateSwitch` and `AddLab
 `Parent`, call `Setup` with a `TMc303Registry`, and hook up the registry's `OnUserChange`, `OnNeedData`
 and `OnNeedRange`).
 
-## Buttons
+## Reusable controls
 
-`src\uGlassButton.pas` is the button (`TGlassButton`) used for the page tabs, the part buttons 1-16 on
-the LFO page, Connect and the MIDI log. It has the shape of the buttons of the VSR-880 software, but is
-white translucent glass (the panel shows through) with a small LED on top that burns red when the button
-is on (`Down`) and is dark red when it is off; the caption is under the LED. A plain button follows what
-the code puts in `Down` (Connect: lit while connected), `AutoToggle` makes a click switch it (the MIDI
-log), and buttons with the same `GroupIndex` and parent are a group of which one is on (tabs, parts). The
-API follows `TSpeedButton` (`Caption`, `Down`, `GroupIndex`, `AllowAllUp`, `OnClick`, `Click`). It is not
-a registered component; create it in code.
+The knobs, faders, LED displays, LED switches, glass buttons, the envelope drawing and the scaler are not
+part of this repository: they live in [RolandSysShared](https://codeberg.org/RamonvanderSluis/RolandSysShared)
+(`shared\controls`), so the VSR-880 software and other programs can use them too. They are plain units,
+not registered components: create them in code (see `src\uMc303Registry.pas` and the pages). The project
+files have `..\shared\controls` in the unit search path. What each one does, the layers (model, paint and
+LCL control) and how to preview them are described in the README of that repository.
 
-## Scaling
-
-`TMc303Frame.SetScale(percent)` shows the whole editor at a percentage of its design size (900 x 554
-pixels at 100%), for a smaller window or a panel in the host. `ScaledWidth` and `ScaledHeight` give the
-size the host has to give the frame. Every control is placed at its design position (at 100%), and
-`uMc303Scale` calculates each position, size and font from that design size every time, so going from
-100% to 70% and back gives exactly the starting layout, with no rounding drift. Controls built later
-(the drum rows are built the first time you open the page) are put on the current scale when they are
-built. The top bar of the stand-alone window (ports, connect, size) does not scale; the smallest size
-(70%, 630 pixels wide) still shows all of it.
-
-## Knobs
-
-`src\uKnob.pas` is a rotary knob (`TKnob`) in two forms, as in the old program: a round dial with a
-ring of ticks, and a selector with the names of its positions around it. It is not a registered
-component; create it in code (see `src\uMc303Registry.pas`). It is split in three layers, so the same
-logic can be used for FMX later:
-
-- `uKnobModel`: value, angle and how mouse, wheel and keys change the value (no drawing, no LCL).
-- `uKnobPaint`: draws the knob on a BGRABitmap.
-- `uKnob`: the LCL control (mouse, wheel, keyboard, focus and the names around a selector).
-
-Dial: drag up or down (Shift for fine). Selector: click or drag around the knob. Wheel: one step
-(Shift: a tenth of the range). Keys: arrows, PgUp/PgDn, Home/End. Double-click: back to the default.
-
-## LED display
-
-`src\uSegDisplay.pas` is the red seven-segment display (`TSegDisplay`) that shows the value under a
-knob. Lit segments are bright, unlit ones are a dark shadow, as on a real LED display. Same three
-layers as the knob: `uSegModel` (which segments a character lights and how a number is put in a fixed
-number of digits, no drawing), `uSegPaint` (draws it on a BGRABitmap) and `uSegDisplay` (the LCL
-control). `Value` shows a number in `Digits` digits (with leading zeros: `070`; too big: `---`; negative
-numbers get a `-`), `Text` shows letters that can be made with seven segments, and `LitColor` sets
-the colour (red by default, green as for the pan display of the old program).
-
-## Fader
-
-`src﫞r.pas` is a slider (`TFader`), lying or standing (`Vertical`; the minimum is then at the
-bottom), used for the level of each part. Same layers as the knob: `uFaderModel` (where the handle
-stands for a value and which value belongs to a spot on the track, no drawing; the range is the
-same as the knob's), `uFaderPaint` (draws it on a BGRABitmap: a dark track with a green fill up to the
-handle) and `uFader` (the LCL control). Click or drag to set it; Shift moves the handle four times slower
-for fine setting. Wheel: one step (Shift: a tenth of the range). Keys: arrows, PgUp/PgDn, Home/End.
-Double-click: back to the default.
+What this editor adds on top is in `uMc303Registry` (which parameter a control shows, with a copy of every
+value), in `TMc303Page` (the rows that light up, and scaling with `TScaler`) and in
+`TMc303Frame.SetScale(percent)`: it shows the whole editor at a percentage of its design size (900 x 554
+pixels at 100%), for a smaller window or a panel in the host; `ScaledWidth` and `ScaledHeight` give the
+size the host has to give the frame. Controls built later (the drum rows are built the first time you
+open the page) are put on the current scale when they are built. The top bar of the stand-alone window
+(ports, connect, size) does not scale; the smallest size (70%, 630 pixels wide) still shows all of it.
 
 ## Tests
 
@@ -246,11 +208,7 @@ Console programs, built with FPC from the `tests` folder:
 ```
 mkdir ..\.build
 fpc -Fu..\src -Fu..\..\shared -FE..\.build -FU..\.build TestMc303Sysex.pas
-fpc -Fu..\src -FE..\.build -FU..\.build TestKnobModel.pas
-fpc -Fu..\src -FE..\.build -FU..\.build TestSegModel.pas
-fpc -Fu..\src -FE..\.build -FU..\.build TestEnvelope.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestMc303Tones.pas
-fpc -Fu..\src -FE..\.build -FU..\.build TestFaderModel.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestMidiChecks.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestDrums.pas
 fpc -Fu..\src -Fu..\..\shared -FE..\.build -FU..\.build TestSettings.pas
@@ -261,13 +219,8 @@ fpc -Fu..\..\shared\rtmidi\rtmidi-dll -FE..\.build -FU..\.build ListMidiPorts.pa
 - `TestMc303Sysex` checks the MC-303 SysEx messages against the examples in the Roland documentation,
   and the addresses, ranges and defaults of all parameters (including the 66 controller settings and
   the drum setup for both maps and all 128 notes).
-- `TestKnobModel` checks the calculations behind the knob.
-- `TestSegModel` checks the segments per character and how numbers are put in digits.
-- `TestEnvelope` checks the shape calculation of the envelope drawing.
 - `TestMc303Tones` checks the tone list (the number of tones per bank, unique and consecutive
   numbers, and the tones named in the Roland notes) and the note names.
-- `TestFaderModel` checks the fader's track and the conversion between value and handle position
-  (lying and standing).
 - `TestMidiChecks` checks the lines of the MIDI page for each state of the connection (which tick,
   the texts, comparing).
 - `TestDrums` checks the rhythm set sound names (every note has a name in every set, the Mute groups,
@@ -292,13 +245,8 @@ lazbuild TestFrame.lpi
 ..\.build\TestFrame.exe
 ```
 
-`KnobSheet` draws knobs, LED displays and faders and saves them as a PNG, to check the looks without
-starting the editor:
-
-```
-lazbuild KnobSheet.lpi
-..\.build\KnobSheet.exe knobs.png
-```
+The tests of the controls (`TestKnobModel`, `TestSegModel`, `TestFaderModel`, `TestEnvelope`) and the
+`KnobSheet` preview tool are in RolandSysShared (`shared\tests`), next to the controls themselves.
 
 ## Screenshots
 

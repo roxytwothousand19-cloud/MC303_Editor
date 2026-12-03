@@ -10,7 +10,7 @@ program TestFrame;
 
 uses
   Interfaces, Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, uGlassButton, uKnob, uFader, uMc303Sysex,
-  uMc303Tones, uMc303Registry, uMc303Frame, uMc303PageMidi, uMc303MidiChecks, uMc303Scale, uMc303Page, uMc303PageMixer1, uMc303PageLfo,
+  uMc303Tones, uMc303Registry, uMc303Frame, uMc303PageMidi, uMc303MidiChecks, uScaler, uMc303Page, uMc303PageMixer1, uMc303PageLfo,
   uMc303PageDrum, uSegDisplay, Graphics, uMc303Settings, uMc303PagePatterns, ComCtrls;
 
 type

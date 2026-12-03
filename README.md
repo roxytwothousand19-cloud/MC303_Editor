@@ -69,7 +69,9 @@ The tabs at the top (or the knob at the top right, which stays in step with them
   unit's mode).
 - **mixer setup 1**: for each of the 16 parts the on/off switch (Rx. note message), the instrument,
   the level (a fader), pan, TVF cutoff and resonance, envelope attack, decay and release, vibrato
-  rate, depth and delay, and the sends to chorus and reverb. The display at the top shows the value of the last
+  rate, depth and delay, the sends to chorus and reverb, and the MIDI channel the part receives on
+  (1-16 or off). The master volume, master pan and master key-shift knobs sit in the header, so they are
+  on every page. The display at the top shows the value of the last
   changed parameter. The parts are numbered 1-16 as the MIDI channels of sound module mode. The
   instrument is a choice box with the name of the tone (or of the rhythm set for a rhythm part), in
   the style of the VSR-880 steppers: the arrows pick the previous or next one and a click on the name

@@ -51,6 +51,7 @@ type
     Switch: TLedSwitch;
     Display: TSegDisplay;
     Box: TChoiceBox;                            // de naam van het instrument (Tone Number)
+    Choice: TChoiceBox;                         // een keuze uit namen (bijvoorbeeld het ontvangstkanaal)
   end;
 
   TMc303Registry = class
@@ -69,6 +70,7 @@ type
     procedure KnobChange(Sender: TObject);
     procedure SwitchChange(Sender: TObject);
     procedure FaderChange(Sender: TObject);
+    procedure ChoiceChange(Sender: TObject);
     procedure ControlEnter(Sender: TObject);
     procedure ControlLeave(Sender: TObject);
     procedure HookHover(AControl: TControl; AIndex: Integer);
@@ -101,6 +103,13 @@ type
       ritmeset. }
     function CreateToneBox(APart, ALeft, ATop, AWidth, AHeight: Integer;
       AOnChange: TNotifyEvent): TChoiceBox;
+    { Een keuzebox (uChoiceBox) voor een parameter met een paar waarden: ANames[i] is de waarde Min + i.
+      ArrowSize is de breedte van de pijlknoppen. }
+    function CreateChoice(AId: TMc303ParamId; APart, ALeft, ATop, AWidth, AHeight, AArrowSize: Integer;
+      const ANames: array of string): TChoiceBox;
+    { Een kleine knop met een display ernaast en een kopje erboven, voor de kop van het scherm (de
+      master-instellingen). Geeft de plek in het register. }
+    function AddMaster(AId: TMc303ParamId; ALeft, ATop: Integer; const ACaption: string): Integer;
     { Een systeemparameter-knop met een kopje erboven (en bij een ronde knop een display eronder). }
     function AddKnob(AId: TMc303ParamId; ALeft, ATop: Integer; AStyle: TKnobStyle;
       const ACaption: string; const ALabels: array of string; AWidth, AHeight: Integer): TKnob;
@@ -161,6 +170,10 @@ begin
   for lId := Low(TMc303ParamId) to High(TMc303ParamId) do
     for lPart := 0 to MC303_MAX_SLOT do
       FCache[lId, lPart] := Mc303Params[lId].Default;
+  // zolang het kanaal niet gelezen is: in sound module-modus ontvangt part n op kanaal n
+  // (nog niet op een echte MC-303 gecontroleerd)
+  for lPart := 1 to MC303_PARTS do
+    FCache[mpRxChannel, lPart] := lPart - 1;
 end;
 
 function TMc303Registry.GetBind(AIndex: Integer): TBinding;
@@ -310,6 +323,47 @@ begin
   ShowTone(Result, APart, CachedValue(mpToneNumber, APart));
 end;
 
+function TMc303Registry.CreateChoice(AId: TMc303ParamId; APart, ALeft, ATop, AWidth, AHeight,
+  AArrowSize: Integer; const ANames: array of string): TChoiceBox;
+var
+  lIndex, i: Integer;
+begin
+  Result := TChoiceBox.Create(FBuildOwner);
+  Result.Parent := FBuildParent;
+  Result.SetBounds(ALeft, ATop, AWidth, AHeight);
+  Result.Font.Size := 8;
+  Result.ArrowSize := AArrowSize;
+  for i := 0 to High(ANames) do
+    Result.AddItem(ANames[i], Mc303Params[AId].Min + i);
+  Result.Hint := Mc303Params[AId].Name;
+  lIndex := NewBinding(AId, APart, nil, nil, nil);
+  FBind[lIndex].Choice := Result;
+  Result.Tag := lIndex;
+  HookHover(Result, lIndex);
+  Result.OnChange := @ChoiceChange;
+  ShowOn(lIndex, CachedValue(AId, APart));
+end;
+
+function TMc303Registry.AddMaster(AId: TMc303ParamId; ALeft, ATop: Integer;
+  const ACaption: string): Integer;
+const
+  cDial = 26;
+var
+  lKnob: TKnob;
+  lDisplay: TSegDisplay;
+begin
+  AddHead(ALeft, ATop - 16, 70, ACaption, 8);
+  lKnob := CreateKnob(AId, 0, ALeft, ATop, cDial, cDial, ksDial, []);
+  Result := lKnob.Tag;
+  lDisplay := TSegDisplay.Create(FBuildOwner);
+  lDisplay.Parent := FBuildParent;
+  lDisplay.Digits := 3;
+  lDisplay.SetBounds(ALeft + cDial + 4, ATop + (cDial - 16) div 2, lDisplay.Width, 16);
+  lDisplay.Value := lKnob.Value;
+  FBind[Result].Display := lDisplay;
+  HookHover(lDisplay, Result);
+end;
+
 function TMc303Registry.AddKnob(AId: TMc303ParamId; ALeft, ATop: Integer; AStyle: TKnobStyle;
   const ACaption: string; const ALabels: array of string; AWidth, AHeight: Integer): TKnob;
 var
@@ -409,6 +463,13 @@ begin
       Switch.SetCheckedSilent(AValue <> 0);
     if Box <> nil then
       ShowTone(Box, Part, AValue);
+    if Choice <> nil then
+    begin
+      if Choice.IndexOfTag(AValue) >= 0 then
+        Choice.ItemIndex := Choice.IndexOfTag(AValue)
+      else
+        Choice.Text := IntToStr(AValue);
+    end;
     if Fader <> nil then
       Fader.SetValueSilent(AValue);
     if Knob <> nil then
@@ -488,6 +549,15 @@ end;
 procedure TMc303Registry.FaderChange(Sender: TObject);
 begin
   ApplyValue((Sender as TFader).Tag, (Sender as TFader).Value);
+end;
+
+procedure TMc303Registry.ChoiceChange(Sender: TObject);
+var
+  lBox: TChoiceBox;
+begin
+  lBox := Sender as TChoiceBox;
+  if lBox.ItemIndex >= 0 then
+    ApplyValue(lBox.Tag, lBox.Tags[lBox.ItemIndex]);
 end;
 
 { ---- de muis erboven ---- }

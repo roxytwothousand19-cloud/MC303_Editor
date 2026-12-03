@@ -56,6 +56,8 @@ const
     mpPartLevel, mpPartPan, mpToneCutoff, mpToneResonance, mpToneAttack, mpToneDecay,
     mpToneRelease, mpToneVibratoRate, mpToneVibratoDepth, mpToneVibratoDelay, mpChorusSend,
     mpReverbSend);
+  cRxLeft = 832;                     // het ontvangstkanaal: een keuzebox rechts van de sends
+  cRxWidth = 62;
   cFader = 82;                       // de level is een fader van deze breedte
   cColX: array[0..cCols - 1] of Integer = (
     264, 362, 414, 450, 506, 542, 578, 634, 670, 706, 762, 798);
@@ -89,6 +91,8 @@ begin
     end;
     for i := 0 to cCols - 1 do
       AddHead(cColX[i] - 8, 20, cColW[i] + 16, cColHead[i], 7, False);
+    AddTitle(cRxLeft, 4, cRxWidth, 'rx');
+    AddHead(cRxLeft, 20, cRxWidth, 'channel', 7, False);
 
     for lPart := 1 to MC303_PARTS do
     begin
@@ -105,6 +109,10 @@ begin
           CreateFader(cColId[i], lPart, cColX[i], lY + 2, cColW[i], 20)  // het volume is een fader
         else
           CreateKnob(cColId[i], lPart, cColX[i], lY, cKnob, cKnob, ksDial, []);
+
+      // het MIDI-kanaal dat de part ontvangt: 1..16 of uit
+      CreateChoice(mpRxChannel, lPart, cRxLeft, lY + 1, cRxWidth, 21, 15,
+        ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', 'off']);
     end;
   end;
 end;

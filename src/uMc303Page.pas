@@ -134,6 +134,7 @@ begin
   if ABind.Knob <> nil then Result := ABind.Knob
   else if ABind.Fader <> nil then Result := ABind.Fader
   else if ABind.Switch <> nil then Result := ABind.Switch
+  else if ABind.Choice <> nil then Result := ABind.Choice
   else Result := ABind.Box;
 end;
 

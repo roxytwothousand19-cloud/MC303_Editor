@@ -167,12 +167,17 @@ begin
   lblTitle.Font.Color := clWhite;
   lblTitle.SetBounds(16, 32, 200, 16);
 
-  FRegistry.AddHead(300, 32, 70, 'value');
-  FValueName := FRegistry.AddLabel(380, 34, 230, '', False, taLeftJustify);
+  // de master-instellingen (systeemparameters), op elke pagina in beeld
+  FRegistry.AddMaster(mpMasterVolume, 150, 52, 'master');
+  FRegistry.AddMaster(mpMasterPan, 224, 52, 'pan');
+  FRegistry.AddMaster(mpMasterKeyShift, 298, 52, 'key shift');
+
+  FRegistry.AddHead(386, 32, 70, 'value');
+  FValueName := FRegistry.AddLabel(466, 34, 180, '', False, taLeftJustify);
   FValueDisplay := TSegDisplay.Create(Self);
   FValueDisplay.Parent := FHeader;
   FValueDisplay.Digits := 3;
-  FValueDisplay.SetBounds(300, 50, 70, 30);
+  FValueDisplay.SetBounds(386, 50, 70, 30);
 
   // de keuzeknop voor de pagina, rechtsboven zoals in het oude programma
   FPageKnob := TKnob.Create(Self);

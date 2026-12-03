@@ -172,7 +172,7 @@ begin
 end;
 
 var
-  lBox: TChoiceBox;
+  lBox, lRx: TChoiceBox;
   lCounter: TChangeCounter;
   lForm: TForm;
   lFrame: TMc303Frame;
@@ -400,7 +400,7 @@ begin
   lDrumPage := nil;
   for i := 0 to gAll.Count - 1 do
   begin
-    if (lHead = nil) and (TObject(gAll[i]) is TSegDisplay) then lHead := TSegDisplay(gAll[i]);
+    if (lHead = nil) and (TObject(gAll[i]) is TSegDisplay) and (TSegDisplay(gAll[i]).Height = 30) then lHead := TSegDisplay(gAll[i]);
     if TObject(gAll[i]) is TMixer1Page then lMixer := TMixer1Page(gAll[i]);
     if TObject(gAll[i]) is TLfoPage then lLfoPage := TLfoPage(gAll[i]);
     if TObject(gAll[i]) is TDrumPage then lDrumPage := TDrumPage(gAll[i]);
@@ -574,6 +574,40 @@ begin
       lButton := TGlassButton(gAll[i]);
   Check('ShowMidiPage zet het MIDI-tabblad', 'True', BoolToStr(lButton.Down, True));
   lPage.Value := 0;
+
+  // de master-instellingen in de kop
+  lFrame.SetParam(mpMasterVolume, 0, 90);
+  Check('master volume: de knop toont 90', '90', IntToStr(KnobWith('Master Volume', 1).Value));
+  Check('master pan begint in het midden (64)', '64', IntToStr(KnobWith('Master Pan', 1).Value));
+  lFrame.SetParam(mpMasterKeyShift, 0, 70);
+  Check('master key-shift: de knop toont 70', '70', IntToStr(KnobWith('Master Key-Shift', 1).Value));
+  Check('key-shift loopt van 40 tot 88', '40 88', IntToStr(KnobWith('Master Key-Shift', 1).Min) + ' ' +
+    IntToStr(KnobWith('Master Key-Shift', 1).Max));
+  lBefore := lSink.Params;
+  KnobWith('Master Volume', 1).Value := 50;
+  Check('een draai aan master volume wordt gemeld', IntToStr(lBefore + 1), IntToStr(lSink.Params));
+  Check('...als systeemparameter (deel 0) met de waarde 50', 'True 0 50',
+    BoolToStr(lSink.LastId = mpMasterVolume, True) + ' ' + IntToStr(lSink.LastPart) + ' ' + IntToStr(lSink.LastValue));
+
+  // het ontvangstkanaal per part (mixer setup 1)
+  lRx := nil;
+  lCount := 0;
+  for i := 0 to gAll.Count - 1 do
+    if (TObject(gAll[i]) is TChoiceBox) and (TChoiceBox(gAll[i]).Hint = Mc303Params[mpRxChannel].Name) then
+    begin
+      Inc(lCount);
+      if lCount = 4 then lRx := TChoiceBox(gAll[i]);
+    end;
+  Check('mixer setup 1 heeft 16 kanaalboxen', '16', IntToStr(lCount));
+  lFrame.SetParam(mpRxChannel, 4, 3);
+  Check('kanaalwaarde 3 is kanaal 4', '4', lRx.Text);
+  lFrame.SetParam(mpRxChannel, 4, 16);
+  Check('kanaalwaarde 16 is uit', 'off', lRx.Text);
+  lBefore := lSink.Params;
+  lRx.Step(-1);
+  Check('een pijl kiest kanaal 16 en meldt het', IntToStr(lBefore + 1), IntToStr(lSink.Params));
+  Check('...als Rx. Channel van part 4 met waarde 15', 'True 4 15',
+    BoolToStr(lSink.LastId = mpRxChannel, True) + ' ' + IntToStr(lSink.LastPart) + ' ' + IntToStr(lSink.LastValue));
 
   // de keuzebox (uChoiceBox): kopjes worden overgeslagen, stappen loopt rond, OnChange alleen bij een keuze
   lBox := TChoiceBox.Create(lForm);

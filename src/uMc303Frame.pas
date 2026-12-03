@@ -90,6 +90,16 @@ type
       (OnParamChange), die hem naar de MC-303 stuurt. Geeft het aantal toegepaste waarden, of -1 als de kop
       niet klopt; ASkipped is het aantal ongeldige regels. }
     function LoadSettings(AList: TStrings; out ASkipped: Integer): Integer;
+    { Kopieert de instellingen van part AFrom naar part ATo (1..16): alle part-parameters die het scherm kent
+      (van de MC-303 gelezen of door de gebruiker gezet), behalve het ontvangstkanaal, anders ontvangen
+      twee parts hetzelfde kanaal. Elke waarde komt op het scherm en wordt aan de host gemeld
+      (OnParamChange). Geeft het aantal gekopieerde waarden, of -1 als de parts niet geldig of gelijk zijn;
+      ASkipped is het aantal waarden dat het scherm niet kent (die zijn niet gekopieerd). }
+    function CopyPart(AFrom, ATo: Integer; out ASkipped: Integer): Integer;
+    { De laatst bekende waarde van een parameter (de standaardwaarde zolang hij niet gelezen is). }
+    function ParamValue(AId: TMc303ParamId; APart: Integer): Integer;
+    { Vraagt (via OnNeedData) alle part-parameters van deel APart op, zodat ze bekend zijn voor CopyPart. }
+    procedure RequestPart(APart: Integer);
     { Toont de MIDI-pagina (bijvoorbeeld bij het starten zolang er niet verbonden is). }
     procedure ShowMidiPage;
     { Schaalt het hele scherm naar een percentage van het ontwerp (100 = 900 x 554 pixels). De host
@@ -267,6 +277,51 @@ begin
           if FRegistry.IsKnown(lId, lPart) then
             AList.Add(Mc303SettingsLine(lId, lPart, FRegistry.CachedValue(lId, lPart)));
     end;
+end;
+
+function TMc303Frame.CopyPart(AFrom, ATo: Integer; out ASkipped: Integer): Integer;
+var
+  lId: TMc303ParamId;
+  lValue: Integer;
+begin
+  Result := -1;
+  ASkipped := 0;
+  if (AFrom < 1) or (AFrom > MC303_PARTS) or (ATo < 1) or (ATo > MC303_PARTS) or (AFrom = ATo) then Exit;
+  Result := 0;
+  for lId := Low(TMc303ParamId) to High(TMc303ParamId) do
+    if (Mc303Params[lId].Scope = msPart) and (lId <> mpRxChannel) then
+    begin
+      if FRegistry.IsKnown(lId, AFrom) then
+      begin
+        lValue := FRegistry.CachedValue(lId, AFrom);
+        SetParam(lId, ATo, lValue);
+        if Assigned(FOnParamChange) then
+          FOnParamChange(Self, lId, ATo, lValue);
+        Inc(Result);
+      end
+      else
+        Inc(ASkipped);
+    end;
+end;
+
+function TMc303Frame.ParamValue(AId: TMc303ParamId; APart: Integer): Integer;
+begin
+  Result := FRegistry.CachedValue(AId, APart);
+end;
+
+procedure TMc303Frame.RequestPart(APart: Integer);
+var
+  lSource: TMc303Source;
+begin
+  if (APart < 1) or (APart > MC303_PARTS) then Exit;
+  FRegistry.NeedData(mpToneNumber, mpRxNoteMessage, APart);       // instrument, kanaal, rx. note
+  FRegistry.NeedData(mpPartLevel, mpReverbSend, APart);
+  FRegistry.NeedData(mpToneVibratoRate, mpToneVibratoDelay, APart);
+  FRegistry.NeedData(mpRxPitchBend, mpRxBankSelect, APart);      // 1x 03 t/m 1x 23
+  FRegistry.NeedData(mpLfoWaveform, mpLfoWaveform, APart);
+  FRegistry.NeedData(mpScaleTuningC, mpScaleTuningB, APart);
+  for lSource := Low(TMc303Source) to High(TMc303Source) do
+    FRegistry.NeedData(Mc303CtlParam(lSource, ctlPitch), Mc303CtlParam(lSource, ctlLfo2Tva), APart);
 end;
 
 function TMc303Frame.LoadSettings(AList: TStrings; out ASkipped: Integer): Integer;

@@ -113,6 +113,10 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
+        <Filename Value="src\uMc303CopyDialog.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
         <Filename Value="src\uMc303Drums.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>

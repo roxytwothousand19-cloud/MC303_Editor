@@ -656,6 +656,33 @@ begin
   Check('...en elke wijziging is gemeld (9 noten veranderden)', '9', IntToStr(lSink.Params - lBefore));
   lPage.Value := 1;
 
+  // een part naar een andere part kopieren
+  lFrame.SetParam(mpPartLevel, 6, 77);
+  lFrame.SetParam(mpPartPan, 6, 30);
+  lFrame.SetParam(mpRxChannel, 6, 9);
+  lFrame.SetParam(mpToneCutoff, 6, $50);
+  lFrame.SetParam(mpScaleTuningE, 6, $40 - 14);
+  lFrame.SetParam(mpRxChannel, 7, 12);
+  lFrame.SetParam(mpPartLevel, 7, 5);
+  lBefore := lSink.Params;
+  lCount := lFrame.CopyPart(6, 7, lSkipped);
+  Check('het kopieren geeft het aantal bekende waarden terug (level, pan, cutoff, schaalstemming)', 'True', BoolToStr(lCount >= 4, True));
+  Check('...en meldt elke waarde aan de host', IntToStr(lCount), IntToStr(lSink.Params - lBefore));
+  Check('...er zijn waarden die part 6 niet kent (niet alles is gelezen)', 'True', BoolToStr(lSkipped > 0, True));
+  Check('level van part 7 is nu dat van part 6', '77', FaderValue(Mc303Params[mpPartLevel].Name, 7));
+  Check('de pan ook', '30', KnobValue(Mc303Params[mpPartPan].Name, 7));
+  Check('de cutoff ook', '80', KnobValue(Mc303Params[mpToneCutoff].Name, 7));
+  Check('de schaalstemming ook', '50', IntToStr(lFrame.ParamValue(mpScaleTuningE, 7)));
+  Check('het ontvangstkanaal van part 7 blijft zoals het was (12)', '12',
+    IntToStr(lFrame.ParamValue(mpRxChannel, 7)));
+  Check('het bronpart blijft zoals het was', '77', FaderValue(Mc303Params[mpPartLevel].Name, 6));
+  Check('naar zichzelf kopieren kan niet', '-1', IntToStr(lFrame.CopyPart(6, 6, lSkipped)));
+  Check('part 0 bestaat niet', '-1', IntToStr(lFrame.CopyPart(0, 3, lSkipped)));
+  Check('part 17 bestaat niet', '-1', IntToStr(lFrame.CopyPart(6, 17, lSkipped)));
+  lSink.Needs := 0;
+  lFrame.RequestPart(6);
+  Check('RequestPart vraagt alle onderdelen van een part op (12 opvragingen)', '12', IntToStr(lSink.Needs));
+
   // het ontvangstkanaal per part (mixer setup 1)
   lRx := nil;
   lCount := 0;

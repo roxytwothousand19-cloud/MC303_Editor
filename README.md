@@ -165,6 +165,18 @@ what the MC-303 has now. Lines that are not valid (an unknown name, a value out 
 counted. Not connected, a loaded file only shows on the screen, and connecting replaces it with the
 values of the MC-303. The format and its tests are in `uMc303Settings` (`TestSettings`).
 
+## Copying a part
+
+The **Copy part** button in the bar at the bottom copies the settings of one part to another part, or to
+all other parts: the instrument, level, pan, sends, tone settings, receive switches, pitch, key range,
+controller settings, LFO and scale tune. It does not copy the receive channel, otherwise two parts would
+receive the same channel. When you are connected, the editor first asks the MC-303 for every value of the
+source part and waits until they are in, so nothing the screen had not read yet is missed. The values then
+show on the screen and are sent to the MC-303. Values the screen still does not know (for example when you
+are not connected) are not copied, and the message afterwards says how many. The copying itself is
+`TMc303Frame.CopyPart` (and `RequestPart`), so the VSR-880 recorder can offer it too; the window is
+`uMc303CopyDialog`.
+
 ## Structure of the screen
 
 `TMc303Frame` (`src\uMc303Frame.pas`) is only the shell: the header (title, the display with the last

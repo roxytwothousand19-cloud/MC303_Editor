@@ -10,8 +10,8 @@ unit uMainForm;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Dialogs, IniFiles,
-  uGlassButton, uChoiceBox, uMc303Registry, uMc303Frame, uMc303Sysex, uMc303MidiChecks, uMc303Settings, uRolandSysEx,
+  Classes, SysUtils, StrUtils, Forms, Controls, StdCtrls, ExtCtrls, Dialogs, IniFiles,
+  uGlassButton, uChoiceBox, uMc303Registry, uMc303Frame, uMc303Sysex, uMc303MidiChecks, uMc303Settings, uMc303CopyDialog, uRolandSysEx,
   uRolandChannel;
 
 type
@@ -34,6 +34,7 @@ type
     FLogButton: TGlassButton;
     FSaveButton: TGlassButton;
     FLoadButton: TGlassButton;
+    FCopyButton: TGlassButton;
     FFilesDir: string;                   // de map van de laatst gebruikte instellingenbestanden
     FLogOpen: Boolean;
     procedure BuildControls;
@@ -53,6 +54,7 @@ type
     procedure SetLogOpen(AValue: Boolean);
     procedure SaveFileClick(Sender: TObject);
     procedure LoadFileClick(Sender: TObject);
+    procedure CopyPartClick(Sender: TObject);
     procedure TimerTick(Sender: TObject);
     procedure ParamChange(Sender: TObject; AId: TMc303ParamId; APart, AValue: Integer);
     procedure NeedData(Sender: TObject; AFirst, ALast: TMc303ParamId; APart: Integer);
@@ -219,6 +221,13 @@ begin
   FLoadButton.Hint := 'Load settings from a file and send them to the MC-303';
   FLoadButton.ShowHint := True;
   FLoadButton.OnClick := @LoadFileClick;
+  FCopyButton := TGlassButton.Create(Self);
+  FCopyButton.Parent := FLogBar;
+  FCopyButton.SetBounds(300, 2, 100, 30);
+  FCopyButton.Caption := 'Copy part';
+  FCopyButton.Hint := 'Copy the settings of one part to another part';
+  FCopyButton.ShowHint := True;
+  FCopyButton.OnClick := @CopyPartClick;
   FLog := TMemo.Create(Self);
   FLog.Parent := FLogPanel;
   FLog.Align := alClient;
@@ -476,6 +485,59 @@ end;
 { Laadt een bestand: de waarden komen op het scherm en (als er verbonden is) gaan naar de MC-303. Dat
   overschrijft wat de MC-303 nu heeft, dus er wordt eerst gevraagd. Zonder verbinding komen ze alleen
   op het scherm; bij het verbinden worden ze weer door de waarden van de MC-303 vervangen. }
+{ Kopieert de instellingen van een part naar een andere (of naar alle andere). Is er verbinding, dan
+  worden eerst alle waarden van de bronpart bij de MC-303 opgevraagd en wordt gewacht tot die
+  binnen zijn (de wachtrij is leeg en er komt even niets meer binnen, hooguit 6 seconden). }
+procedure TMainForm.CopyPartClick(Sender: TObject);
+var
+  lFrom, lTo, lPart, lCopied, lSkipped, lOne, lSkipOne: Integer;
+  lStart, lQuiet: QWord;
+  lRx: Integer;
+  lText: string;
+begin
+  if not AskCopyPart(1, lFrom, lTo) then Exit;
+  if FChannel.Connected then
+  begin
+    Screen.Cursor := crHourGlass;
+    try
+      Editor.RequestPart(lFrom);
+      lStart := GetTickCount64;
+      lRx := FChannel.RxCount;
+      lQuiet := lStart;
+      repeat
+        Application.ProcessMessages;
+        Sleep(5);
+        if FChannel.RxCount <> lRx then
+        begin
+          lRx := FChannel.RxCount;
+          lQuiet := GetTickCount64;
+        end;
+      until (GetTickCount64 - lStart > 6000) or
+        ((FChannel.Pending = 0) and (GetTickCount64 - lQuiet > 300) and (GetTickCount64 - lStart > 600));
+    finally
+      Screen.Cursor := crDefault;
+    end;
+  end;
+  lCopied := 0;
+  lSkipped := 0;
+  for lPart := 1 to MC303_PARTS do
+    if (lPart <> lFrom) and ((lTo = 0) or (lTo = lPart)) then
+    begin
+      lOne := Editor.CopyPart(lFrom, lPart, lSkipOne);
+      if lOne > 0 then Inc(lCopied, lOne);
+      lSkipped := lSkipOne;                  // dezelfde bron: hetzelfde aantal onbekend
+    end;
+  if lTo = 0 then
+    lText := Format('Part %d copied to all other parts: %d values each.', [lFrom, lCopied div (MC303_PARTS - 1)])
+  else
+    lText := Format('Part %d copied to part %d: %d values.', [lFrom, lTo, lCopied]);
+  if lSkipped > 0 then
+    lText := lText + Format(' %d values of part %d were not known and were not copied', [lSkipped, lFrom]) +
+      IfThen(FChannel.Connected, ' (the MC-303 did not answer them).',
+      ' (you are not connected: connect first so they can be read).');
+  MessageDlg('MC-303 editor', lText, mtInformation, [mbOK], 0);
+end;
+
 procedure TMainForm.LoadFileClick(Sender: TObject);
 var
   lDialog: TOpenDialog;

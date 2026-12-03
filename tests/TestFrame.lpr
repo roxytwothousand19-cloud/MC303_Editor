@@ -11,7 +11,7 @@ program TestFrame;
 uses
   Interfaces, Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, uGlassButton, uKnob, uFader, uMc303Sysex,
   uMc303Tones, uMc303Registry, uMc303Frame, uMc303PageMidi, uMc303MidiChecks, uMc303Scale, uMc303Page, uMc303PageMixer1, uMc303PageLfo,
-  uMc303PageDrum, uSegDisplay, Graphics;
+  uMc303PageDrum, uSegDisplay, Graphics, uMc303Settings;
 
 type
   TSink = class
@@ -172,6 +172,8 @@ var
   lW, lLeft, lTop: Integer;
   lHead: TSegDisplay;
   lSetBox: TComboBox;
+  lList, lAfter: TStringList;
+  lCount, lLoaded, lSkipped: Integer;
   lMixer: TMixer1Page;
   lLfoPage: TLfoPage;
   lDrumPage: TDrumPage;
@@ -459,6 +461,42 @@ begin
   lFrame.SetParam(mpToneNumber, 11, Mc303ToneValue(64, 17));
   Check('na een eigen keuze volgt de lijst de part niet meer', '1', IntToStr(lSetBox.ItemIndex));
   lPage.Value := 0;
+
+  // instellingen opslaan en laden
+  lList := TStringList.Create;
+  lFrame.SetParam(mpPartLevel, 7, 33);
+  lFrame.SetParam(mpMasterVolume, 0, 99);
+  lFrame.SaveSettings(lList);
+  Check('opslaan: de kop staat vooraan', MC303_SETTINGS_HEADER, lList[0]);
+  Check('opslaan: een bekende waarde staat erbij', 'True', BoolToStr(lList.IndexOf('part 7|Part Level=33') > 0, True));
+  Check('opslaan: ook een systeemwaarde', 'True', BoolToStr(lList.IndexOf('system|Master Volume=99') > 0, True));
+  Check('opslaan: een nog onbekende waarde niet (part 12 level)', 'False',
+    BoolToStr(lList.IndexOf('part 12|Part Level=127') >= 0, True));
+  lCount := lList.Count;
+  lFrame.SetParam(mpPartLevel, 7, 100);
+  lFrame.SetParam(mpMasterVolume, 0, 10);
+  lList.Add('# een opmerking');
+  lList.Add('part 1|Bestaat Niet=3');
+  lList.Add('part 20|Part Level=3');
+  lSink.Params := 0;
+  lLoaded := lFrame.LoadSettings(lList, lSkipped);
+  Check('laden: het aantal toegepaste waarden is het aantal opgeslagen regels', IntToStr(lCount - 1), IntToStr(lLoaded));
+  Check('laden: twee ongeldige regels, de opmerking telt niet', '2', IntToStr(lSkipped));
+  Check('laden: elke waarde is aan de host gemeld', IntToStr(lCount - 1), IntToStr(lSink.Params));
+  lAfter := TStringList.Create;
+  lFrame.SaveSettings(lAfter);
+  Check('laden: de part-waarde staat weer terug', 'True', BoolToStr(lAfter.IndexOf('part 7|Part Level=33') > 0, True));
+  Check('laden: de systeemwaarde ook', 'True', BoolToStr(lAfter.IndexOf('system|Master Volume=99') > 0, True));
+  lAfter.Free;
+  lList.Clear;
+  lList.Add('iets anders');
+  lList.Add('part 7|Part Level=1');
+  lSink.Params := 0;
+  Check('een verkeerde kop: geladen wordt niets (-1)', '-1', IntToStr(lFrame.LoadSettings(lList, lSkipped)));
+  Check('...en er wordt niets gemeld', '0', IntToStr(lSink.Params));
+  lList.Clear;
+  Check('een leeg bestand geeft -1', '-1', IntToStr(lFrame.LoadSettings(lList, lSkipped)));
+  lList.Free;
 
   // de tabbladen volgen de paginaknop en andersom
   lButton := nil;

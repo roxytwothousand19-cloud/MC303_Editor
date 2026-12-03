@@ -30,7 +30,7 @@ interface
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Graphics, uGlassButton, uKnob, uKnobPaint, uSegDisplay,
   uMc303Sysex, uMc303Tones, uMc303Registry, uMc303Page, uMc303PageEffects, uMc303PageMixer1,
-  uMc303PageMixer2, uMc303PageLfo, uMc303PageDrum, uMc303PageMidi, uMc303MidiChecks, uMc303Scale;
+  uMc303PageMixer2, uMc303PageLfo, uMc303PageDrum, uMc303PageMidi, uMc303MidiChecks, uMc303Scale, uMc303Settings;
 
 type
   TMc303Frame = class(TFrame)
@@ -80,6 +80,14 @@ type
     { De regels van de MIDI-pagina (zie uMc303MidiChecks); de host maakt ze uit de stand van zijn
       verbinding en roept dit aan als er iets veranderd is. Zelfde regels = niets opnieuw tekenen. }
     procedure SetMidiChecks(const AChecks: TMidiChecks);
+    { Alle waarden die het scherm kent (van de MC-303 gelezen of door de gebruiker gezet) als regels van
+      een instellingenbestand (zie uMc303Settings), de kop eerst. De pagina's die nog niet geopend zijn
+      hebben hun waarden nog niet gelezen en staan er dus niet bij. }
+    procedure SaveSettings(AList: TStrings);
+    { Past een instellingenbestand toe: elke geldige regel komt op het scherm en wordt aan de host gemeld
+      (OnParamChange), die hem naar de MC-303 stuurt. Geeft het aantal toegepaste waarden, of -1 als de kop
+      niet klopt; ASkipped is het aantal ongeldige regels. }
+    function LoadSettings(AList: TStrings; out ASkipped: Integer): Integer;
     { Toont de MIDI-pagina (bijvoorbeeld bij het starten zolang er niet verbonden is). }
     procedure ShowMidiPage;
     { Schaalt het hele scherm naar een percentage van het ontwerp (100 = 900 x 554 pixels). De host
@@ -222,6 +230,63 @@ end;
 procedure TMc303Frame.RequestVisible;
 begin
   FPages[FPageKnob.Value].RequestData;
+end;
+
+{ ---- instellingen opslaan en laden ---- }
+
+procedure TMc303Frame.SaveSettings(AList: TStrings);
+var
+  lId: TMc303ParamId;
+  lPart: Integer;
+begin
+  AList.Clear;
+  AList.Add(MC303_SETTINGS_HEADER);
+  for lId := Low(TMc303ParamId) to High(TMc303ParamId) do
+    case Mc303Params[lId].Scope of
+      msSystem:
+        if FRegistry.IsKnown(lId, 0) then
+          AList.Add(Mc303SettingsLine(lId, 0, FRegistry.CachedValue(lId, 0)));
+      msPart:
+        for lPart := 1 to MC303_PARTS do
+          if FRegistry.IsKnown(lId, lPart) then
+            AList.Add(Mc303SettingsLine(lId, lPart, FRegistry.CachedValue(lId, lPart)));
+      msDrum:
+        for lPart := 0 to MC303_MAX_SLOT do
+          if FRegistry.IsKnown(lId, lPart) then
+            AList.Add(Mc303SettingsLine(lId, lPart, FRegistry.CachedValue(lId, lPart)));
+    end;
+end;
+
+function TMc303Frame.LoadSettings(AList: TStrings; out ASkipped: Integer): Integer;
+var
+  i, lPart, lValue: Integer;
+  lId: TMc303ParamId;
+begin
+  Result := -1;
+  ASkipped := 0;
+  // de kop is de eerste regel die geen opmerking of lege regel is
+  i := 0;
+  while (i < AList.Count) and Mc303IsSettingsComment(AList[i]) do
+    Inc(i);
+  if (i >= AList.Count) or not Mc303SettingsHeaderOk(AList[i]) then Exit;
+  Result := 0;
+  Inc(i);
+  while i < AList.Count do
+  begin
+    if not Mc303IsSettingsComment(AList[i]) then
+    begin
+      if Mc303ParseSettingsLine(AList[i], lId, lPart, lValue) then
+      begin
+        SetParam(lId, lPart, lValue);
+        if Assigned(FOnParamChange) then
+          FOnParamChange(Self, lId, lPart, lValue);
+        Inc(Result);
+      end
+      else
+        Inc(ASkipped);
+    end;
+    Inc(i);
+  end;
 end;
 
 { ---- de MIDI-pagina en de schaal ---- }

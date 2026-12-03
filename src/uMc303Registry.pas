@@ -103,6 +103,9 @@ type
     { ---- waarden ---- }
     { De laatst bekende waarde (de standaardwaarde zolang we hem niet kennen). }
     function CachedValue(AId: TMc303ParamId; APart: Integer): Integer;
+    { Is de waarde echt bekend (van de MC-303 gelezen of door de gebruiker gezet), of is het nog de
+      standaardwaarde? }
+    function IsKnown(AId: TMc303ParamId; APart: Integer): Boolean;
     { De naam van het instrument voor een toonwaarde; bij een ritmepart (Use For Rhythm Part is niet
       uit) de naam van de ritmeset. }
     function ToneCaption(APart, AValue: Integer): string;
@@ -325,6 +328,11 @@ begin
 end;
 
 { ---- waarden ---- }
+
+function TMc303Registry.IsKnown(AId: TMc303ParamId; APart: Integer): Boolean;
+begin
+  Result := (APart >= 0) and (APart <= MC303_MAX_SLOT) and FKnown[AId, APart];
+end;
 
 function TMc303Registry.CachedValue(AId: TMc303ParamId; APart: Integer): Integer;
 begin

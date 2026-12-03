@@ -10,8 +10,9 @@ unit uMainForm;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, IniFiles,
-  uGlassButton, uMc303Registry, uMc303Frame, uMc303Sysex, uMc303MidiChecks, uRolandSysEx, uRolandChannel;
+  Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Dialogs, IniFiles,
+  uGlassButton, uMc303Registry, uMc303Frame, uMc303Sysex, uMc303MidiChecks, uMc303Settings, uRolandSysEx,
+  uRolandChannel;
 
 type
   TMainForm = class(TForm)
@@ -31,6 +32,9 @@ type
     FLogPanel: TPanel;                   // de balk "MIDI log" met daaronder het logvenster
     FLogBar: TPanel;
     FLogButton: TGlassButton;
+    FSaveButton: TGlassButton;
+    FLoadButton: TGlassButton;
+    FFilesDir: string;                   // de map van de laatst gebruikte instellingenbestanden
     FLogOpen: Boolean;
     procedure BuildControls;
     procedure FillPorts;
@@ -47,6 +51,8 @@ type
     procedure FitWindow;
     procedure LogBarClick(Sender: TObject);
     procedure SetLogOpen(AValue: Boolean);
+    procedure SaveFileClick(Sender: TObject);
+    procedure LoadFileClick(Sender: TObject);
     procedure TimerTick(Sender: TObject);
     procedure ParamChange(Sender: TObject; AId: TMc303ParamId; APart, AValue: Integer);
     procedure NeedData(Sender: TObject; AFirst, ALast: TMc303ParamId; APart: Integer);
@@ -202,6 +208,20 @@ begin
   FLogButton.Hint := 'Show or hide the log of MIDI messages';
   FLogButton.ShowHint := True;
   FLogButton.OnClick := @LogBarClick;
+  FSaveButton := TGlassButton.Create(Self);
+  FSaveButton.Parent := FLogBar;
+  FSaveButton.SetBounds(128, 2, 80, 30);
+  FSaveButton.Caption := 'Save';
+  FSaveButton.Hint := 'Save the settings the editor knows to a file';
+  FSaveButton.ShowHint := True;
+  FSaveButton.OnClick := @SaveFileClick;
+  FLoadButton := TGlassButton.Create(Self);
+  FLoadButton.Parent := FLogBar;
+  FLoadButton.SetBounds(214, 2, 80, 30);
+  FLoadButton.Caption := 'Load';
+  FLoadButton.Hint := 'Load settings from a file and send them to the MC-303';
+  FLoadButton.ShowHint := True;
+  FLoadButton.OnClick := @LoadFileClick;
   FLog := TMemo.Create(Self);
   FLog.Parent := FLogPanel;
   FLog.Align := alClient;
@@ -253,6 +273,7 @@ begin
     SelectSaved(FOutBox, lIni.ReadString('midi', 'out', ''));
     FScaleBox.ItemIndex := lIni.ReadInteger('view', 'size', 0);
     SetLogOpen(lIni.ReadBool('view', 'log', True));
+    FFilesDir := lIni.ReadString('files', 'dir', '');
   finally
     lIni.Free;
   end;
@@ -271,6 +292,7 @@ begin
       if FOutBox.ItemIndex >= 0 then lIni.WriteString('midi', 'out', FOutBox.Text);
       if FScaleBox.ItemIndex >= 0 then lIni.WriteInteger('view', 'size', FScaleBox.ItemIndex);
       lIni.WriteBool('view', 'log', FLogOpen);
+      if FFilesDir <> '' then lIni.WriteString('files', 'dir', FFilesDir);
     finally
       lIni.Free;
     end;
@@ -414,6 +436,107 @@ begin
   FitWindow;
 end;
 
+const
+  cSettingsFilter = 'MC-303 settings (*.mc303)|*.mc303|All files (*.*)|*.*';
+
+{ Bewaart alle waarden die het scherm kent in een bestand (zie uMc303Settings). Alleen wat uit de MC-303
+  gelezen of door jou veranderd is staat erin: open eerst de pagina's die je mee wilt nemen (bijvoorbeeld
+  de drum-setup) en laat ze hun waarden lezen. }
+procedure TMainForm.SaveFileClick(Sender: TObject);
+var
+  lDialog: TSaveDialog;
+  lList: TStringList;
+begin
+  lDialog := TSaveDialog.Create(nil);
+  lList := TStringList.Create;
+  try
+    lDialog.Title := 'Save MC-303 settings';
+    lDialog.Filter := cSettingsFilter;
+    lDialog.DefaultExt := 'mc303';
+    lDialog.InitialDir := FFilesDir;
+    lDialog.Options := lDialog.Options + [ofOverwritePrompt];
+    if not lDialog.Execute then Exit;
+    Editor.SaveSettings(lList);
+    try
+      lList.SaveToFile(lDialog.FileName);
+    except
+      on E: Exception do
+      begin
+        MessageDlg('MC-303 editor', 'Could not save the file: ' + E.Message, mtError, [mbOK], 0);
+        Exit;
+      end;
+    end;
+    FFilesDir := ExtractFilePath(lDialog.FileName);
+    SaveSettings;
+    MessageDlg('MC-303 editor', Format('Saved %d values to %s.', [lList.Count - 1, ExtractFileName(lDialog.FileName)]),
+      mtInformation, [mbOK], 0);
+  finally
+    lList.Free;
+    lDialog.Free;
+  end;
+end;
+
+{ Laadt een bestand: de waarden komen op het scherm en (als er verbonden is) gaan naar de MC-303. Dat
+  overschrijft wat de MC-303 nu heeft, dus er wordt eerst gevraagd. Zonder verbinding komen ze alleen
+  op het scherm; bij het verbinden worden ze weer door de waarden van de MC-303 vervangen. }
+procedure TMainForm.LoadFileClick(Sender: TObject);
+var
+  lDialog: TOpenDialog;
+  lList: TStringList;
+  lId: TMc303ParamId;
+  lPart, lValue, lValid, lSkipped, i: Integer;
+  lText: string;
+begin
+  lDialog := TOpenDialog.Create(nil);
+  lList := TStringList.Create;
+  try
+    lDialog.Title := 'Load MC-303 settings';
+    lDialog.Filter := cSettingsFilter;
+    lDialog.InitialDir := FFilesDir;
+    lDialog.Options := lDialog.Options + [ofFileMustExist];
+    if not lDialog.Execute then Exit;
+    try
+      lList.LoadFromFile(lDialog.FileName);
+    except
+      on E: Exception do
+      begin
+        MessageDlg('MC-303 editor', 'Could not read the file: ' + E.Message, mtError, [mbOK], 0);
+        Exit;
+      end;
+    end;
+    i := 0;
+    while (i < lList.Count) and Mc303IsSettingsComment(lList[i]) do
+      Inc(i);
+    if (i >= lList.Count) or not Mc303SettingsHeaderOk(lList[i]) then
+    begin
+      MessageDlg('MC-303 editor', ExtractFileName(lDialog.FileName) + ' is not an MC-303 settings file.',
+        mtError, [mbOK], 0);
+      Exit;
+    end;
+    // het aantal geldige waarden, voor de vraag
+    lValid := 0;
+    for i := 0 to lList.Count - 1 do
+      if Mc303ParseSettingsLine(lList[i], lId, lPart, lValue) then
+        Inc(lValid);
+    if FChannel.Connected then
+      lText := Format('Load %d values from %s and send them to the MC-303? This overwrites its current settings.',
+        [lValid, ExtractFileName(lDialog.FileName)])
+    else
+      lText := Format('Load %d values from %s? You are not connected, so they only show on the screen and ' +
+        'are replaced again when you connect.', [lValid, ExtractFileName(lDialog.FileName)]);
+    if MessageDlg('MC-303 editor', lText, mtConfirmation, [mbYes, mbNo], 0) <> mrYes then Exit;
+    Editor.LoadSettings(lList, lSkipped);
+    FFilesDir := ExtractFilePath(lDialog.FileName);
+    SaveSettings;
+    if lSkipped > 0 then
+      MessageDlg('MC-303 editor', Format('%d lines of the file were not valid and were skipped.', [lSkipped]),
+        mtWarning, [mbOK], 0);
+  finally
+    lList.Free;
+    lDialog.Free;
+  end;
+end;
+
 procedure TMainForm.LogBarClick(Sender: TObject);
 begin
   SetLogOpen(FLogButton.Down);                 // de knop heeft zichzelf al gewisseld
@@ -519,6 +642,8 @@ begin
       lText := lText + ', MC-303 answers'
     else
       lText := lText + ', no answer yet';
+    if FChannel.Pending > 0 then
+      lText := lText + Format(', sending (%d left)', [FChannel.Pending]);
   end
   else if FChannel.LastError <> '' then
     lText := 'not connected: ' + FChannel.LastError

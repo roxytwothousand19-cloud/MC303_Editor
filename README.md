@@ -122,6 +122,29 @@ The SysEx and the connection come from the shared repository (`uRolandSysEx`, `u
 editor screen itself does not open any MIDI port (`TMc303Frame`), so a host such as the VSR-880
 software can give it its own connection.
 
+## Saving and loading settings
+
+The **Save** and **Load** buttons next to **MIDI log** at the bottom save the settings to a text file
+(`.mc303`) and load them again. The file is one line per value, made of the parameter names, so you can
+read and edit it by hand:
+
+```
+MC-303 editor settings 1
+system|Master Volume=100
+part 3|Part Level=90
+drum 1 36|Drum Level=110
+```
+
+Only the values the editor knows are in a file: what it has read from the MC-303 and what you changed. On
+connecting it reads the system settings and the first pages of each part; a page that is not opened yet
+(the LFO table, the drum setup, mixer setup 2) has not read its values and is not in the file. Open those
+pages first, with the MC-303 connected, if you want them in the file. Loading shows each value on the
+screen and sends it to the MC-303 (with the 40 ms between messages, so a large file takes a while; the
+status in the top bar counts what is left). It asks first when you are connected, because it overwrites
+what the MC-303 has now. Lines that are not valid (an unknown name, a value out of range) are skipped and
+counted. Not connected, a loaded file only shows on the screen, and connecting replaces it with the
+values of the MC-303. The format and its tests are in `uMc303Settings` (`TestSettings`).
+
 ## Structure of the screen
 
 `TMc303Frame` (`src\uMc303Frame.pas`) is only the shell: the header (title, the display with the last
@@ -220,6 +243,7 @@ fpc -Fu..\src -FE..\.build -FU..\.build TestMc303Tones.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestFaderModel.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestMidiChecks.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestDrums.pas
+fpc -Fu..\src -Fu..\..\shared -FE..\.build -FU..\.build TestSettings.pas
 fpc -Fu..\..\shared\rtmidi\rtmidi-dll -FE..\.build -FU..\.build ListMidiPorts.pas
 ```
 
@@ -237,6 +261,8 @@ fpc -Fu..\..\shared\rtmidi\rtmidi-dll -FE..\.build -FU..\.build ListMidiPorts.pa
   the texts, comparing).
 - `TestDrums` checks the rhythm set sound names (every note has a name in every set, the Mute groups,
   the order of the sets and a number of names that could be read clearly from the manual).
+- `TestSettings` checks the settings file: the lines, that every parameter reads back (lowest and
+  highest value), that no two parameter names clash, and what happens with invalid lines and headers.
 - `ListMidiPorts` lists the MIDI ports through the shared RtMidi.
 
 `TestFrame` builds the whole screen without MIDI and checks the pages: values set with `SetParam` end

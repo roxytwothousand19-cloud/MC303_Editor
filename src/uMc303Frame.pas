@@ -215,6 +215,7 @@ begin
     FTabs[i].Down := (i = 0);
     FTabs[i].OnClick := @TabClick;
   end;
+  FTabs[5].Tint := cAlertOrange;               // tot de host meldt dat alles klopt (SetMidiChecks)
 end;
 
 procedure TMc303Frame.TabClick(Sender: TObject);
@@ -302,6 +303,11 @@ end;
 procedure TMc303Frame.SetMidiChecks(const AChecks: TMidiChecks);
 begin
   FMidi.SetChecks(AChecks);
+  // zoals in de VSR: het MIDI-tabblad is oranje zolang er iets niet klopt
+  if MidiChecksAllOk(AChecks) then
+    FTabs[5].Tint := clNone
+  else
+    FTabs[5].Tint := cAlertOrange;
 end;
 
 procedure TMc303Frame.ShowMidiPage;

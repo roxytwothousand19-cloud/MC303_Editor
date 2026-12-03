@@ -356,6 +356,11 @@ begin
   lStatus.DeviceId := $10;
   lStatus.ModelId := 3;
   lFrame.SetMidiChecks(BuildMidiChecks(lStatus));
+  lButton := nil;
+  for i := 0 to gAll.Count - 1 do
+    if (TObject(gAll[i]) is TGlassButton) and (TGlassButton(gAll[i]).Caption = 'MIDI setup') then
+      lButton := TGlassButton(gAll[i]);
+  Check('niet verbonden: het MIDI-tabblad is oranje', IntToStr(Integer(cAlertOrange)), IntToStr(Integer(lButton.Tint)));
   Check('er zijn 4 regels', '4', IntToStr(Length(lView.Checks)));
   Check('niet verbonden: de poortregel klopt niet', 'False', BoolToStr(lView.Checks[MIDI_CHECK_PORT].Ok, True));
   lStatus.Connected := True;
@@ -364,6 +369,12 @@ begin
   lStatus.Answered := True;
   lFrame.SetMidiChecks(BuildMidiChecks(lStatus));
   Check('verbonden en beantwoord: alles klopt', 'True', BoolToStr(MidiChecksAllOk(lView.Checks), True));
+  Check('...en het MIDI-tabblad is weer gewoon', IntToStr(Integer(clNone)), IntToStr(Integer(lButton.Tint)));
+  lStatus.Answered := False;
+  lFrame.SetMidiChecks(BuildMidiChecks(lStatus));
+  Check('de recorder antwoordt niet meer: weer oranje', IntToStr(Integer(cAlertOrange)), IntToStr(Integer(lButton.Tint)));
+  lStatus.Answered := True;
+  lFrame.SetMidiChecks(BuildMidiChecks(lStatus));
   Check('de antwoordregel noemt Device ID en Model', 'Device ID 10   Model 03',
     lView.Checks[MIDI_CHECK_ANSWER].Detail);
   lFrame.OnMidiCheckClick := @lSink.OnMidiClick;

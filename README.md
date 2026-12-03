@@ -110,7 +110,8 @@ The tabs at the top (or the knob at the top right, which stays in step with them
 - **MIDI setup**: the same screen as the MIDI tab of the VSR-880 recorder software: an orange panel with
   one line per setting and a tick or a red cross on the right. The lines are the MIDI port (the chosen
   in and out), MIDI OUT (TX) open, MIDI IN (RX) open, and whether the MC-303 answers (it shows the
-  Device ID and the model). What does not tick says how to fix it. A click on a line does something:
+  Device ID and the model). What does not tick says how to fix it, and as in the VSR the MIDI tab is
+  orange as long as one of the lines does not tick. A click on a line does something:
   on the port line it connects, or (when connected) takes the next port and connects again; on the
   other lines it repeats the test (an Identity Request and a system parameter). The editor shows this
   page when it starts. The frame draws it from the lines the host gives it (`SetMidiChecks`, made by

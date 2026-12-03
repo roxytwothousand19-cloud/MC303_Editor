@@ -25,6 +25,7 @@ uses
 
 const
   cPanelGrey = $A4A0A0;              // het grijs van het oude programma (BGR)
+  cAlertOrange = $0098FF;            // het oranje van de VSR-880 (clWarn, RGB $FF9800) voor wat aandacht vraagt (BGR)
   cToneRhythmTag = 100000;           // Tag van een ritmeset in de instrumentlijst: cToneRhythmTag + PC
 
 type

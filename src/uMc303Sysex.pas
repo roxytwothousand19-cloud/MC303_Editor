@@ -46,7 +46,12 @@ type
 
   TMc303ParamId = (
     // systeem
-    mpMasterVolume, mpMasterKeyShift, mpMasterPan,
+    mpMasterTune, mpMasterVolume, mpMasterKeyShift, mpMasterPan,
+    // voice reserve: 16 bytes in de volgorde van het adres (deel 10, 1..9, 11..16), zie Mc303VoiceReserveId
+    mpVoiceReserve10, mpVoiceReserve1, mpVoiceReserve2, mpVoiceReserve3, mpVoiceReserve4,
+    mpVoiceReserve5, mpVoiceReserve6, mpVoiceReserve7, mpVoiceReserve8, mpVoiceReserve9,
+    mpVoiceReserve11, mpVoiceReserve12, mpVoiceReserve13, mpVoiceReserve14, mpVoiceReserve15,
+    mpVoiceReserve16,
     mpReverbMacro, mpReverbCharacter, mpReverbPreLpf, mpReverbLevel, mpReverbTime,
     mpReverbDelayFeedback, mpReverbSendToChorus,
     mpChorusMacro, mpChorusPreLpf, mpChorusLevel, mpChorusFeedback, mpChorusDelay,
@@ -97,10 +102,30 @@ type
 const
   { De parameters tot en met de LFO-golfvorm. Mc303Params (hieronder) is deze tabel plus de
     controller-instellingen. }
-  cBaseParams: array[mpMasterVolume..mpLfoWaveform] of TMc303Param = (
+  cBaseParams: array[mpMasterTune..mpLfoWaveform] of TMc303Param = (
+    // 4 nibbles (00 04 00 00 = 0 cent): waarde 018H..7E8H, (waarde - 400H) / 10 is het aantal cent
+    (Name: 'Master Tune';           Scope: msSystem; Third: 0; Offset: $00; Min: $018; Max: $7E8; Default: $400),
     (Name: 'Master Volume';         Scope: msSystem; Third: 0; Offset: $04; Min: 0;  Max: 127; Default: 127),
     (Name: 'Master Key-Shift';      Scope: msSystem; Third: 0; Offset: $05; Min: $28; Max: $58; Default: $40),
     (Name: 'Master Pan';            Scope: msSystem; Third: 0; Offset: $06; Min: 1;  Max: 127; Default: $40),
+
+    // het aantal noten dat een part minstens mag spelen (00 40 01 10 + 16 bytes); samen hooguit 28
+    (Name: 'Voice Reserve Part 10'; Scope: msSystem; Third: 1; Offset: $10; Min: 0;  Max: 28;  Default: 2),
+    (Name: 'Voice Reserve Part 1';  Scope: msSystem; Third: 1; Offset: $11; Min: 0;  Max: 28;  Default: 6),
+    (Name: 'Voice Reserve Part 2';  Scope: msSystem; Third: 1; Offset: $12; Min: 0;  Max: 28;  Default: 2),
+    (Name: 'Voice Reserve Part 3';  Scope: msSystem; Third: 1; Offset: $13; Min: 0;  Max: 28;  Default: 2),
+    (Name: 'Voice Reserve Part 4';  Scope: msSystem; Third: 1; Offset: $14; Min: 0;  Max: 28;  Default: 2),
+    (Name: 'Voice Reserve Part 5';  Scope: msSystem; Third: 1; Offset: $15; Min: 0;  Max: 28;  Default: 2),
+    (Name: 'Voice Reserve Part 6';  Scope: msSystem; Third: 1; Offset: $16; Min: 0;  Max: 28;  Default: 2),
+    (Name: 'Voice Reserve Part 7';  Scope: msSystem; Third: 1; Offset: $17; Min: 0;  Max: 28;  Default: 2),
+    (Name: 'Voice Reserve Part 8';  Scope: msSystem; Third: 1; Offset: $18; Min: 0;  Max: 28;  Default: 2),
+    (Name: 'Voice Reserve Part 9';  Scope: msSystem; Third: 1; Offset: $19; Min: 0;  Max: 28;  Default: 2),
+    (Name: 'Voice Reserve Part 11'; Scope: msSystem; Third: 1; Offset: $1A; Min: 0;  Max: 28;  Default: 0),
+    (Name: 'Voice Reserve Part 12'; Scope: msSystem; Third: 1; Offset: $1B; Min: 0;  Max: 28;  Default: 0),
+    (Name: 'Voice Reserve Part 13'; Scope: msSystem; Third: 1; Offset: $1C; Min: 0;  Max: 28;  Default: 0),
+    (Name: 'Voice Reserve Part 14'; Scope: msSystem; Third: 1; Offset: $1D; Min: 0;  Max: 28;  Default: 0),
+    (Name: 'Voice Reserve Part 15'; Scope: msSystem; Third: 1; Offset: $1E; Min: 0;  Max: 28;  Default: 0),
+    (Name: 'Voice Reserve Part 16'; Scope: msSystem; Third: 1; Offset: $1F; Min: 0;  Max: 28;  Default: 0),
 
     (Name: 'Reverb Macro';          Scope: msSystem; Third: 1; Offset: $30; Min: 0;  Max: 7;   Default: 4),
     (Name: 'Reverb Character';      Scope: msSystem; Third: 1; Offset: $31; Min: 0;  Max: 7;   Default: 4),
@@ -216,11 +241,17 @@ function Mc303FindParam(AAddress: Integer; out AId: TMc303ParamId; out APart: In
 function Mc303RangeSize(AFirst, ALast: TMc303ParamId): Integer;
 
 { Het aantal databytes van een parameter: 1, behalve de fijne pitch-offset (mpPitchOffsetFine, twee
-  halve bytes) en het Tone Number (mpToneNumber): die zijn twee bytes. }
+  halve bytes) en het Tone Number (mpToneNumber): die zijn twee bytes, en de Master Tune
+  (mpMasterTune, vier halve bytes). }
 function Mc303ParamSize(AId: TMc303ParamId): Integer;
 
-{ De databytes voor AValue: een byte, of twee: de fijne pitch-offset als nibbles (hoog, laag) en het
-  Tone Number als [CC#00, PC - 1] (waarde = CC#00 * 128 + PC - 1). }
+{ De parameter van de voice reserve van deel APart (1..16); de adressen lopen in de volgorde
+  deel 10, 1..9, 11..16. }
+function Mc303VoiceReserveId(APart: Integer): TMc303ParamId;
+
+{ De databytes voor AValue: een byte, of meer: de fijne pitch-offset als nibbles (hoog, laag), de
+  Master Tune als vier nibbles (hoogste eerst) en het Tone Number als [CC#00, PC - 1] (waarde =
+  CC#00 * 128 + PC - 1). }
 function Mc303ParamBytes(AId: TMc303ParamId; AValue: Integer): TBytes;
 
 { Leest de waarde van AId uit AData vanaf AIndex (een byte, of twee bytes zoals hierboven). False
@@ -290,10 +321,24 @@ end;
 
 function Mc303ParamSize(AId: TMc303ParamId): Integer;
 begin
-  if AId in [mpPitchOffsetFine, mpToneNumber] then
+  if AId = mpMasterTune then
+    Result := 4
+  else if AId in [mpPitchOffsetFine, mpToneNumber] then
     Result := 2
   else
     Result := 1;
+end;
+
+function Mc303VoiceReserveId(APart: Integer): TMc303ParamId;
+begin
+  if (APart < 1) or (APart > MC303_PARTS) then
+    raise ERolandSysEx.CreateFmt('Partnummer %d is niet 1..%d', [APart, MC303_PARTS]);
+  if APart = 10 then
+    Result := mpVoiceReserve10
+  else if APart < 10 then
+    Result := TMc303ParamId(Ord(mpVoiceReserve10) + APart)
+  else
+    Result := TMc303ParamId(Ord(mpVoiceReserve10) + APart - 1);
 end;
 
 function Mc303ParamBytes(AId: TMc303ParamId; AValue: Integer): TBytes;
@@ -301,6 +346,14 @@ begin
   Result := nil;
   SetLength(Result, Mc303ParamSize(AId));
   case AId of
+    mpMasterTune:
+      begin
+        // vier nibbles, de hoogste eerst: 400H is 00 04 00 00
+        Result[0] := (AValue shr 12) and $0F;
+        Result[1] := (AValue shr 8) and $0F;
+        Result[2] := (AValue shr 4) and $0F;
+        Result[3] := AValue and $0F;
+      end;
     mpPitchOffsetFine:
       begin
         // twee nibbles: hoog * 16 + laag
@@ -325,6 +378,9 @@ begin
   Result := False;
   if (AIndex < 0) or (AIndex + Mc303ParamSize(AId) > Length(AData)) then Exit;
   case AId of
+    mpMasterTune:
+      AValue := ((AData[AIndex] and $0F) shl 12) or ((AData[AIndex + 1] and $0F) shl 8) or
+        ((AData[AIndex + 2] and $0F) shl 4) or (AData[AIndex + 3] and $0F);
     mpPitchOffsetFine:
       AValue := ((AData[AIndex] and $0F) shl 4) or (AData[AIndex + 1] and $0F);
     mpToneNumber:

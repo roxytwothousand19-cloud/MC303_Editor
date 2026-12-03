@@ -211,7 +211,7 @@ end;
   (halve bytes) wordt verstuurd. }
 procedure TestMixer2;
 var
-  lValue: Integer;
+  lValue, lPart: Integer;
   lData: TBytes;
   lId: TMc303ParamId;
   lOk: Boolean;
@@ -254,6 +254,49 @@ begin
     Hex(Mc303SetParam($10, mpToneNumber, 1, 64 * 128 + 9)));
   Check('Tone Number RQ1', 'F0 41 10 00 03 11 00 40 18 00 00 00 00 02 26 F7',
     Hex(Mc303RequestParam($10, mpToneNumber, 1)));
+
+  { Master Tune: vier nibbles op 00 40 00 00, 400H is 0 cent (MIDI Implementation blz. 107) }
+  Check('Master Tune is vier bytes', '4', IntToStr(Mc303ParamSize(mpMasterTune)));
+  Check('Master Tune adres', IntToHex(RolandAddr([$00, $40, $00, $00]), 8), IntToHex(Mc303Addr(mpMasterTune), 8));
+  Check('0 cent is 00 04 00 00', '00 04 00 00', Hex(Mc303ParamBytes(mpMasterTune, $400)));
+  Check('+100 cent (7E8H) is 00 07 0E 08', '00 07 0E 08', Hex(Mc303ParamBytes(mpMasterTune, $7E8)));
+  Check('-100 cent (018H) is 00 00 01 08', '00 00 01 08', Hex(Mc303ParamBytes(mpMasterTune, $018)));
+  Check('Master Tune DT1 (0 cent)', 'F0 41 10 00 03 12 00 40 00 00 00 04 00 00 3C F7',
+    Hex(Mc303SetParam($10, mpMasterTune, 0, $400)));
+  Check('Master Tune DT1 (+100 cent)', 'F0 41 10 00 03 12 00 40 00 00 00 07 0E 08 23 F7',
+    Hex(Mc303SetParam($10, mpMasterTune, 0, $7E8)));
+  Check('Master Tune RQ1', 'F0 41 10 00 03 11 00 40 00 00 00 00 00 04 3C F7',
+    Hex(Mc303RequestParam($10, mpMasterTune)));
+  Check('Master Tune lezen (0 cent)', '1024',
+    BoolToStr(Mc303ReadValue(mpMasterTune, B([0, 4, 0, 0]), 0, lValue), '1024', '?'));
+  Check('...de waarde', '1024', IntToStr(lValue));
+  Mc303ReadValue(mpMasterTune, B([0, 7, 14, 8]), 0, lValue);
+  Check('Master Tune lezen (+100 cent)', '2024', IntToStr(lValue));
+  CheckSetRaises('Master Tune onder -100 cent', mpMasterTune, 0, $017);
+  CheckSetRaises('Master Tune boven +100 cent', mpMasterTune, 0, $7E9);
+
+  { Voice Reserve: 16 bytes op 00 40 01 10, in de volgorde deel 10, 1..9, 11..16 }
+  Check('Voice Reserve deel 10 is de eerste byte', IntToHex(RolandAddr([$00, $40, $01, $10]), 8),
+    IntToHex(Mc303Addr(Mc303VoiceReserveId(10)), 8));
+  Check('Voice Reserve deel 1', IntToHex(RolandAddr([$00, $40, $01, $11]), 8),
+    IntToHex(Mc303Addr(Mc303VoiceReserveId(1)), 8));
+  Check('Voice Reserve deel 9', IntToHex(RolandAddr([$00, $40, $01, $19]), 8),
+    IntToHex(Mc303Addr(Mc303VoiceReserveId(9)), 8));
+  Check('Voice Reserve deel 11 komt na deel 9', IntToHex(RolandAddr([$00, $40, $01, $1A]), 8),
+    IntToHex(Mc303Addr(Mc303VoiceReserveId(11)), 8));
+  Check('Voice Reserve deel 16 is de laatste byte', IntToHex(RolandAddr([$00, $40, $01, $1F]), 8),
+    IntToHex(Mc303Addr(Mc303VoiceReserveId(16)), 8));
+  Check('16 bytes in een opvraging', '16', IntToStr(Mc303RangeSize(mpVoiceReserve10, mpVoiceReserve16)));
+  Check('Voice Reserve deel 1 op 6: DT1', 'F0 41 10 00 03 12 00 40 01 11 06 28 F7',
+    Hex(Mc303SetParam($10, Mc303VoiceReserveId(1), 0, 6)));
+  Check('het adres van deel 9 is Voice Reserve deel 9',
+    BoolToStr(Mc303FindParam(RolandAddr([$00, $40, $01, $19]), lId, lPart), 'ja', 'nee') + ' ' +
+    BoolToStr(lId = mpVoiceReserve9, 'deel 9', '?') + ' ' + IntToStr(lPart), 'ja deel 9 0');
+  CheckSetRaises('Voice Reserve boven 28', Mc303VoiceReserveId(3), 0, 29);
+  lValue := 0;
+  for lPart := 1 to MC303_PARTS do
+    Inc(lValue, Mc303Params[Mc303VoiceReserveId(lPart)].Default);
+  Check('de standaardwaarden tellen op tot 24 (hooguit 28)', '24', IntToStr(lValue));
   Check('lezen 40 09', IntToStr(64 * 128 + 9),
     IntToStr(Ord(Mc303ReadValue(mpToneNumber, B([$40, $09]), 0, lValue)) * lValue));
   Check('Tone Number standaard (CC00 64, PC 1)', '64 0', Format('%d %d', [Mc303Params[mpToneNumber].Default shr 7,

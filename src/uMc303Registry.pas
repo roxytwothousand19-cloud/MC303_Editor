@@ -162,6 +162,17 @@ implementation
 type
   TControlCrack = class(TControl);               // OnMouseEnter en OnMouseLeave zijn beschermd
 
+{ Het aantal cijfers van het display van een parameter: drie voor 0..127, meer voor een groter bereik
+  (de Master Tune loopt tot 2024). }
+function DigitsFor(AId: TMc303ParamId): Integer;
+begin
+  if (AId >= mpVoiceReserve10) and (AId <= mpVoiceReserve16) then
+    Exit(2);                                     // 0..28: twee cijfers houden de 16 kolommen los
+  Result := Length(IntToStr(Mc303Params[AId].Max));
+  if Result < 3 then
+    Result := 3;
+end;
+
 constructor TMc303Registry.Create;
 var
   lId: TMc303ParamId;
@@ -353,13 +364,13 @@ var
   lKnob: TKnob;
   lDisplay: TSegDisplay;
 begin
-  AddHead(ALeft, ATop - 16, 70, ACaption, 8);
   lKnob := CreateKnob(AId, 0, ALeft, ATop, cDial, cDial, ksDial, []);
   Result := lKnob.Tag;
   lDisplay := TSegDisplay.Create(FBuildOwner);
   lDisplay.Parent := FBuildParent;
-  lDisplay.Digits := 3;
+  lDisplay.Digits := DigitsFor(AId);
   lDisplay.SetBounds(ALeft + cDial + 4, ATop + (cDial - 16) div 2, lDisplay.Width, 16);
+  AddHead(ALeft, ATop - 16, cDial + 4 + lDisplay.Width, ACaption, 8);   // het kopje boven knop en display
   lDisplay.Value := lKnob.Value;
   FBind[Result].Display := lDisplay;
   HookHover(lDisplay, Result);
@@ -377,7 +388,7 @@ begin
     // de waarde op een LED-display onder de knop (drie cijfers, zoals de 0-127 van de MC-303)
     lDisplay := TSegDisplay.Create(FBuildOwner);
     lDisplay.Parent := FBuildParent;
-    lDisplay.Digits := 3;
+    lDisplay.Digits := DigitsFor(AId);
     lDisplay.Left := ALeft + (AWidth - lDisplay.Width) div 2;
     lDisplay.Top := ATop + AHeight + 4;
     lDisplay.Value := Result.Value;
@@ -400,7 +411,7 @@ begin
   Result := lKnob.Tag;
   lDisplay := TSegDisplay.Create(FBuildOwner);
   lDisplay.Parent := FBuildParent;
-  lDisplay.Digits := 3;
+  lDisplay.Digits := DigitsFor(AId);
   lDisplay.SetBounds(ALeft + (cDial - lDisplay.Width) div 2, ATop + cDial + 3, lDisplay.Width, 16);
   lDisplay.Value := lKnob.Value;
   FBind[Result].Display := lDisplay;
@@ -416,7 +427,7 @@ begin
   Result := lKnob.Tag;
   lDisplay := TSegDisplay.Create(FBuildOwner);
   lDisplay.Parent := FBuildParent;
-  lDisplay.Digits := 3;
+  lDisplay.Digits := DigitsFor(AId);
   lDisplay.SetBounds(ALeft + (ASize - lDisplay.Width) div 2, ATop + ASize + 2, lDisplay.Width, 14);
   lDisplay.Value := lKnob.Value;
   FBind[Result].Display := lDisplay;

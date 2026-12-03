@@ -561,7 +561,13 @@ var
 begin
   for lId := Low(TMc303ParamId) to High(TMc303ParamId) do
     if Mc303Params[lId].Scope = msSystem then
-      FChannel.RequestData(Mc303Addr(lId), 1);
+    begin
+      if lId = mpVoiceReserve10 then
+        // de 16 bytes van de voice reserve liggen naast elkaar: een opvraging
+        FChannel.RequestData(Mc303Addr(lId), Mc303RangeSize(mpVoiceReserve10, mpVoiceReserve16))
+      else if (lId < mpVoiceReserve1) or (lId > mpVoiceReserve16) then
+        FChannel.RequestData(Mc303Addr(lId), Mc303ParamSize(lId));
+    end;
   for lPart := 1 to MC303_PARTS do
   begin
     // het instrument (2 bytes) en het ontvangstkanaal liggen naast elkaar: een opvraging

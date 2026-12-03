@@ -66,7 +66,9 @@ says what a row is by overriding `RowOf`; the controls and the lighter band are 
 The tabs at the top (or the knob at the top right, which stays in step with them) choose the page. Built so far:
 
 - **sys-effects**: delay/reverb and flanger/chorus (system parameters, which do not depend on the
-  unit's mode).
+  unit's mode), the master tune (-100.0 to +100.0 cent in steps of 0.1, sent as four nibbles) and the voice
+  reserve of the 16 parts (how many notes each part can always play; the total is shown and can be at most 28,
+  the polyphony of the MC-303).
 - **mixer setup 1**: for each of the 16 parts the on/off switch (Rx. note message), the instrument,
   the level (a fader), pan, TVF cutoff and resonance, envelope attack, decay and release, vibrato
   rate, depth and delay, the sends to chorus and reverb, and the MIDI channel the part receives on

@@ -600,6 +600,31 @@ begin
   Check('...als systeemparameter (deel 0) met de waarde 50', 'True 0 50',
     BoolToStr(lSink.LastId = mpMasterVolume, True) + ' ' + IntToStr(lSink.LastPart) + ' ' + IntToStr(lSink.LastValue));
 
+  // sys-effects: master tune en voice reserve
+  Check('master tune begint op 0 cent', 'True', BoolToStr(LabelWith('+0.0 cent') <> nil, True));
+  Check('de master tune-knop loopt van 24 tot 2024', '24 2024', IntToStr(KnobWith('Master Tune', 1).Min) + ' ' +
+    IntToStr(KnobWith('Master Tune', 1).Max));
+  lFrame.SetParam(mpMasterTune, 0, $400 + 100);
+  Check('1124 is +10.0 cent', 'True', BoolToStr(LabelWith('+10.0 cent') <> nil, True));
+  lFrame.SetParam(mpMasterTune, 0, $400 - 5);
+  Check('1019 is -0.5 cent', 'True', BoolToStr(LabelWith('-0.5 cent') <> nil, True));
+  lBefore := lSink.Params;
+  KnobWith('Master Tune', 1).Value := $400 + 20;
+  Check('een draai aan de master tune wordt gemeld met de waarde 1044', 'True 0 1044 ' + IntToStr(lBefore + 1),
+    BoolToStr(lSink.LastId = mpMasterTune, True) + ' ' + IntToStr(lSink.LastPart) + ' ' +
+    IntToStr(lSink.LastValue) + ' ' + IntToStr(lSink.Params));
+  Check('...en de tekst volgt: +2.0 cent', 'True', BoolToStr(LabelWith('+2.0 cent') <> nil, True));
+  Check('de voice reserve telt 24 van 28', 'True', BoolToStr(LabelWith('total 24 of 28') <> nil, True));
+  Check('16 voice reserve-knoppen', 'True', BoolToStr(KnobWith('Voice Reserve Part 10', 1) <> nil, True));
+  lFrame.SetParam(Mc303VoiceReserveId(1), 0, 10);
+  Check('deel 1 van 6 naar 10: totaal 28', 'True', BoolToStr(LabelWith('total 28 of 28') <> nil, True));
+  lFrame.SetParam(Mc303VoiceReserveId(2), 0, 10);
+  Check('daarboven: te veel', 'True', BoolToStr(Pos('total 36 of 28: too many', LabelWith(
+    'total 36 of 28: too many, the MC-303 cannot reserve more than 28').Caption) = 1, True));
+  lFrame.SetParam(Mc303VoiceReserveId(1), 0, 6);
+  lFrame.SetParam(Mc303VoiceReserveId(2), 0, 2);
+  Check('terug naar 24', 'True', BoolToStr(LabelWith('total 24 of 28') <> nil, True));
+
   // het ontvangstkanaal per part (mixer setup 1)
   lRx := nil;
   lCount := 0;

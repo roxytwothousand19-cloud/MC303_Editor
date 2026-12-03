@@ -71,8 +71,9 @@ The tabs at the top (or the knob at the top right, which stays in step with them
   the level (a fader), pan, TVF cutoff and resonance, envelope attack, decay and release, vibrato
   rate, depth and delay, and the sends to chorus and reverb. The display at the top shows the value of the last
   changed parameter. The parts are numbered 1-16 as the MIDI channels of sound module mode. The
-  instrument is the name of the tone (or of the rhythm set for a rhythm part) in a light blue box;
-  click it for a menu with a submenu per bank (448 tones and the 12 rhythm sets, see
+  instrument is a choice box with the name of the tone (or of the rhythm set for a rhythm part), in
+  the style of the VSR-880 steppers: the arrows pick the previous or next one and a click on the name
+  opens a black and white list with a heading per bank (448 tones and the 12 rhythm sets, see
   `docs\tone-list.md`). On connecting, each part is read with four messages (the tone number, the
   switch, the range from level to reverb send, and the tone modify range) instead of fifteen.
 - **mixer setup 2**: for each of the 16 parts the velocity sense (depth, offset), the key range (low,

@@ -9,7 +9,7 @@ program TestFrame;
   daarna ..\.build\TestFrame.exe. Het opent even een venster. }
 
 uses
-  Interfaces, Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, uGlassButton, uKnob, uFader, uMc303Sysex,
+  Interfaces, Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, uGlassButton, uChoiceBox, uKnob, uFader, uMc303Sysex,
   uMc303Tones, uMc303Registry, uMc303Frame, uMc303PageMidi, uMc303MidiChecks, uScaler, uMc303Page, uMc303PageMixer1, uMc303PageLfo,
   uMc303PageDrum, uSegDisplay, Graphics, uMc303Settings, uMc303PagePatterns, ComCtrls;
 
@@ -137,10 +137,10 @@ begin
   Result := '(geen vakje)';
   lCount := 0;
   for i := 0 to gAll.Count - 1 do
-    if (TObject(gAll[i]) is TPanel) and (TPanel(gAll[i]).Hint = 'Click to choose the instrument') then
+    if (TObject(gAll[i]) is TChoiceBox) and (TChoiceBox(gAll[i]).Hint = 'Choose the instrument') then
     begin
       Inc(lCount);
-      if lCount = N then Exit(TPanel(gAll[i]).Caption);
+      if lCount = N then Exit(TChoiceBox(gAll[i]).Text);
     end;
 end;
 
@@ -160,7 +160,20 @@ begin
   if f = nil then Result := '(geen fader)' else Result := IntToStr(f.Value);
 end;
 
+type
+  TChangeCounter = class
+    Count: Integer;
+    procedure Changed(Sender: TObject);
+  end;
+
+procedure TChangeCounter.Changed(Sender: TObject);
+begin
+  Inc(Count);
+end;
+
 var
+  lBox: TChoiceBox;
+  lCounter: TChangeCounter;
   lForm: TForm;
   lFrame: TMc303Frame;
   lSink: TSink;
@@ -171,7 +184,7 @@ var
   lKnob: TKnob;
   lW, lLeft, lTop: Integer;
   lHead: TSegDisplay;
-  lSetBox: TComboBox;
+  lSetBox: TChoiceBox;
   lPatterns: TPatternsPage;
   lList, lAfter: TStringList;
   lCount, lLoaded, lSkipped: Integer;
@@ -481,7 +494,7 @@ begin
   Refresh(lForm);
   lSetBox := nil;
   for i := 0 to gAll.Count - 1 do
-    if TObject(gAll[i]) is TComboBox then lSetBox := TComboBox(gAll[i]);
+    if TObject(gAll[i]) is TChoiceBox then lSetBox := TChoiceBox(gAll[i]);
   Check('de keuzelijst met ritmesets bestaat', 'True', BoolToStr(lSetBox <> nil, True));
   Check('...met 12 sets', '12', IntToStr(lSetBox.Items.Count));
   for i := 1 to MC303_PARTS do
@@ -561,6 +574,40 @@ begin
       lButton := TGlassButton(gAll[i]);
   Check('ShowMidiPage zet het MIDI-tabblad', 'True', BoolToStr(lButton.Down, True));
   lPage.Value := 0;
+
+  // de keuzebox (uChoiceBox): kopjes worden overgeslagen, stappen loopt rond, OnChange alleen bij een keuze
+  lBox := TChoiceBox.Create(lForm);
+  lBox.Parent := lForm;
+  lCounter := TChangeCounter.Create;
+  lBox.OnChange := @lCounter.Changed;
+  lBox.AddHeader('bank');
+  lBox.AddItem('one', 11);
+  lBox.AddItem('two', 22);
+  lBox.AddHeader('bank 2');
+  lBox.AddItem('three', 33);
+  Check('de keuzebox heeft 5 regels', '5', IntToStr(lBox.Items.Count));
+  Check('het kopje is geen keuze', 'True', BoolToStr(lBox.IsHeader(0) and lBox.IsHeader(3), True));
+  Check('IndexOfTag(22) is 2', '2', IntToStr(lBox.IndexOfTag(22)));
+  lBox.ItemIndex := 1;
+  Check('ItemIndex zetten geeft geen OnChange', '0', IntToStr(lCounter.Count));
+  Check('de tekst is het gekozen item', 'one', lBox.Text);
+  lBox.Step(1);
+  Check('volgende: two', 'two', lBox.Text);
+  lBox.Step(1);
+  Check('volgende slaat het kopje over: three', 'three', lBox.Text);
+  lBox.Step(1);
+  Check('na het laatste weer het eerste: one', 'one', lBox.Text);
+  lBox.Step(-1);
+  Check('vorige loopt terug rond: three', 'three', lBox.Text);
+  Check('elke stap gaf een OnChange', '4', IntToStr(lCounter.Count));
+  lBox.Text := 'unknown';
+  Check('een tekst zonder item: ItemIndex -1', '-1', IntToStr(lBox.ItemIndex));
+  Check('...en de tekst wordt getoond', 'unknown', lBox.Text);
+  lBox.Step(1);
+  Check('stappen vanaf niets begint bij het eerste item', 'one', lBox.Text);
+  lBox.Clear;
+  Check('Clear leegt de lijst', '0', IntToStr(lBox.Items.Count));
+  lCounter.Free;
 
   WriteLn(gChecks - gFails, ' van ', gChecks, ' controles goed');
   lForm.Free;

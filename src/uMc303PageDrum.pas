@@ -15,7 +15,7 @@ unit uMc303PageDrum;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Graphics, uKnob, uKnobPaint, uMc303Sysex,
+  Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Graphics, uKnob, uChoiceBox, uKnobPaint, uMc303Sysex,
   uMc303Tones, uMc303Drums, uMc303Registry, uMc303Page;
 
 type
@@ -31,7 +31,7 @@ type
   private
     FMap: TKnob;                                // MAP 1 of MAP 2
     FScroll: TScrollBox;
-    FSetBox: TComboBox;                         // van welke ritmeset de geluidsnamen getoond worden
+    FSetBox: TChoiceBox;                         // van welke ritmeset de geluidsnamen getoond worden
     FSetManual: Boolean;                        // de gebruiker heeft zelf een ritmeset gekozen
     FRows: array of TDrumRow;                   // wordt bij de eerste keer tonen gebouwd
     procedure BuildRows;
@@ -86,7 +86,7 @@ begin
   lHead.Color := cPanelGrey;
   Registry.BuildParent := lHead;
 
-  Registry.AddLabel(16, 2, 150, 'drum map', True, taCenter);
+  Registry.AddHead(16, 2, 150, 'drum map');
   FMap := TKnob.Create(Self);
   FMap.Parent := lHead;
   FMap.SetBounds(16, 16, 150, 48);
@@ -105,25 +105,24 @@ begin
   Registry.AddLabel(200, 51, 680, 'assign group (0 = none) and the note off / note on switches.',
     False, taLeftJustify, 8);
 
-  Registry.AddLabel(700, 4, 180, 'sound names of', True, taLeftJustify, 8);
-  FSetBox := TComboBox.Create(Self);
+  Registry.AddHead(700, 4, 170, 'sound names of', 8);
+  FSetBox := TChoiceBox.Create(Self);
   FSetBox.Parent := lHead;
-  FSetBox.Style := csDropDownList;
   FSetBox.SetBounds(700, 22, 170, 24);
   for i := Low(Mc303RhythmSets) to High(Mc303RhythmSets) do
     FSetBox.Items.Add(Mc303RhythmSets[i].Name);
   FSetBox.ItemIndex := 0;
   FSetBox.OnChange := @SetChange;
   Registry.AddLabel(700, 50, 180, 'follows the rhythm part until you pick one', False, taLeftJustify, 7);
-  Registry.AddLabel(560, 70, 120, 'sound', True, taLeftJustify, 8);
-  Registry.AddLabel(690, 70, 60, 'mute', True, taLeftJustify, 8);
+  Registry.AddHead(560, 70, 126, 'sound', 8);
+  Registry.AddHead(690, 70, 60, 'mute', 8);
 
-  Registry.AddLabel(0, 70, 84, 'note', True, taCenter);
+  Registry.AddHead(0, 70, 84, 'note');
   for i := 0 to 7 do
     if i = 1 then
-      Registry.AddLabel(cColX[i] - 4, 70, 98, cHeads[i], True, taCenter)
+      Registry.AddHead(cColX[i] - 4, 70, 98, cHeads[i])
     else
-      Registry.AddLabel(cColX[i] - 17, 70, 56, cHeads[i], True, taCenter, 8);
+      Registry.AddHead(cColX[i] - 17, 70, 56, cHeads[i], 8);
 
   FScroll := TScrollBox.Create(Self);
   FScroll.Parent := Self;

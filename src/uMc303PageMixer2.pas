@@ -69,7 +69,7 @@ var
 begin
   with Registry do
   begin
-    AddLabel(0, 4, 42, 'part', True, taCenter);
+    AddHead(0, 4, 42, 'part');
     for i := 0 to cGroups - 1 do
     begin
       lLeft := cColX[cGroupFrom[i]] - 6;
@@ -77,13 +77,13 @@ begin
       lWidth := lRight - lLeft;
       if lWidth < Length(cGroupText[i]) * 7 + 8 then
         lWidth := Length(cGroupText[i]) * 7 + 8;
-      AddLabel((lLeft + lRight) div 2 - lWidth div 2, 4, lWidth, cGroupText[i], True, taCenter);
+      AddTitle((lLeft + lRight) div 2 - lWidth div 2, 4, lWidth, cGroupText[i]);
     end;
     for i := 0 to cCols - 1 do
-      AddLabel(cColX[i] - 8, 20, cKnob + 16, cColHead[i], False, taCenter, 7);
-    AddLabel(cSwitchLeft, 4, cSwitches * cSwitchStep, 'switches (on / off)', True, taCenter);
+      AddHead(cColX[i] - 8, 20, cKnob + 16, cColHead[i], 7, False);
+    AddTitle(cSwitchLeft, 4, cSwitches * cSwitchStep, 'switches (on / off)');
     for i := 0 to cSwitches - 1 do
-      AddLabel(cSwitchLeft + i * cSwitchStep - 3, 20, 22, Chr(Ord('A') + i), False, taCenter, 7);
+      AddHead(cSwitchLeft + i * cSwitchStep - 3, 20, 22, Chr(Ord('A') + i), 7, False);
 
     for lPart := 1 to MC303_PARTS do
     begin

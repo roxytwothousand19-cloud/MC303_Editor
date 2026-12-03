@@ -34,7 +34,7 @@ const
 begin
   with Registry do
   begin
-    AddLabel(16, 4, 200, 'delay / reverb', True, taLeftJustify);
+    AddTitle(16, 4, 784, 'delay / reverb');
 
     AddKnob(mpReverbMacro, 16, cTop, ksSelector, 'reverb macro',
       ['Room 1', 'Room 2', 'Room 3', 'Hall 1', 'Hall 2', 'Plate', 'Delay', 'Panning Delay'],
@@ -56,7 +56,7 @@ const
 begin
   with Registry do
   begin
-    AddLabel(16, 150, 200, 'flanger / chorus', True, taLeftJustify);
+    AddTitle(16, 150, 784, 'flanger / chorus');
 
     AddKnob(mpChorusMacro, 16, cTop, ksSelector, 'chorus macro',
       ['Chorus 1', 'Chorus 2', 'Chorus 3', 'Chorus 4', 'Feedback chorus', 'Flanger',

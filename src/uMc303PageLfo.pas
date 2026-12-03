@@ -82,7 +82,7 @@ begin
   with Registry do
   begin
     // de part
-    AddLabel(52, 4, 31 * MC303_PARTS, 'part', True, taCenter);
+    AddTitle(52, 4, 31 * MC303_PARTS, 'part');
     for lPart := 1 to MC303_PARTS do
     begin
       lButton := TGlassButton.Create(Self);
@@ -98,7 +98,7 @@ begin
     end;
 
     // golfvorm, attack/decay/release en de tekening van de omhullende
-    AddLabel(16, 58, 170, 'wave form', True, taCenter);
+    AddHead(16, 58, 170, 'wave form');
     FWave := CreateKnob(mpLfoWaveform, FPart, 16, 74, 170, 58, ksSelector,
       ['Sine', 'Random1', 'Random2', 'Square', 'Saw', 'Triangle']).Tag;
     for i := 0 to 2 do
@@ -108,12 +108,11 @@ begin
     FEnv.SetBounds(672, 62, 200, 66);
 
     // de tabel: kolomkoppen
-    AddLabel(cCol0 - 6, 136, 3 * cColStep - 20, 'controller', True, taCenter);
-    AddLabel(cCol0 + 3 * cColStep - 6, 136, 4 * cColStep - 20, 'LFO 1', True, taCenter);
-    AddLabel(cCol0 + 7 * cColStep - 6, 136, 4 * cColStep - 20, 'LFO 2', True, taCenter);
+    AddTitle(cCol0 - 6, 136, 3 * cColStep - 20, 'controller');
+    AddTitle(cCol0 + 3 * cColStep - 6, 136, 4 * cColStep - 20, 'LFO 1');
+    AddTitle(cCol0 + 7 * cColStep - 6, 136, 4 * cColStep - 20, 'LFO 2');
     for lCol := 0 to Ord(High(TMc303Ctl)) do
-      AddLabel(cCol0 + lCol * cColStep - 18, 152, cCell + 36, cCtlText[TMc303Ctl(lCol)], False,
-        taCenter, 7);
+      AddHead(cCol0 + lCol * cColStep - 18, 152, cCell + 36, cCtlText[TMc303Ctl(lCol)], 7, False);
 
     // de tabel: een rij per bron
     for lSource := Low(TMc303Source) to High(TMc303Source) do

@@ -11,7 +11,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Dialogs, IniFiles,
-  uGlassButton, uMc303Registry, uMc303Frame, uMc303Sysex, uMc303MidiChecks, uMc303Settings, uRolandSysEx,
+  uGlassButton, uChoiceBox, uMc303Registry, uMc303Frame, uMc303Sysex, uMc303MidiChecks, uMc303Settings, uRolandSysEx,
   uRolandChannel;
 
 type
@@ -21,10 +21,10 @@ type
     FChannel: TRolandChannel;
     FTimer: TTimer;
     FTopBar: TPanel;
-    FInBox: TComboBox;
-    FOutBox: TComboBox;
+    FInBox: TChoiceBox;
+    FOutBox: TChoiceBox;
     FConnect: TGlassButton;
-    FScaleBox: TComboBox;
+    FScaleBox: TChoiceBox;
     FTestUntil: Int64;                   // tot dit moment (ms) heet de MIDI-test "bezig"
     FNextChecks: Int64;                  // wanneer de regels van de MIDI-pagina weer bijgewerkt worden
     FStatus: TLabel;
@@ -38,7 +38,7 @@ type
     FLogOpen: Boolean;
     procedure BuildControls;
     procedure FillPorts;
-    procedure SelectSaved(ABox: TComboBox; const AName: string);
+    procedure SelectSaved(ABox: TChoiceBox; const AName: string);
     procedure SaveSettings;
     procedure ConnectClick(Sender: TObject);
     procedure DoConnect;
@@ -151,25 +151,23 @@ begin
   lLabel.Caption := 'MIDI in';
   lLabel.SetBounds(8, 11, 44, 16);
 
-  FInBox := TComboBox.Create(Self);
+  FInBox := TChoiceBox.Create(Self);
   FInBox.Parent := FTopBar;
-  FInBox.Style := csDropDownList;
-  FInBox.SetBounds(56, 6, 150, 24);
+  FInBox.SetBounds(56, 6, 190, 24);
 
   lLabel := TLabel.Create(Self);
   lLabel.Parent := FTopBar;
   lLabel.Caption := 'out';
-  lLabel.SetBounds(214, 11, 24, 16);
+  lLabel.SetBounds(254, 11, 24, 16);
 
-  FOutBox := TComboBox.Create(Self);
+  FOutBox := TChoiceBox.Create(Self);
   FOutBox.Parent := FTopBar;
-  FOutBox.Style := csDropDownList;
-  FOutBox.SetBounds(242, 6, 150, 24);
+  FOutBox.SetBounds(282, 6, 190, 24);
 
   FConnect := TGlassButton.Create(Self);
   FConnect.Parent := FTopBar;
   FConnect.Caption := 'Connect';
-  FConnect.SetBounds(400, 3, 80, 30);
+  FConnect.SetBounds(480, 3, 80, 30);
   FConnect.OnClick := @ConnectClick;
 
   FStatus := TLabel.Create(Self);
@@ -177,16 +175,15 @@ begin
   lLabel := TLabel.Create(Self);
   lLabel.Parent := FTopBar;
   lLabel.Caption := 'size';
-  lLabel.SetBounds(488, 11, 28, 16);
+  lLabel.SetBounds(568, 11, 28, 16);
 
-  FScaleBox := TComboBox.Create(Self);
+  FScaleBox := TChoiceBox.Create(Self);
   FScaleBox.Parent := FTopBar;
-  FScaleBox.Style := csDropDownList;
   FScaleBox.Items.CommaText := '100%,85%,70%';
-  FScaleBox.SetBounds(518, 6, 64, 24);
+  FScaleBox.SetBounds(598, 6, 104, 24);
   FScaleBox.OnChange := @ScaleChange;
 
-  FStatus.SetBounds(594, 11, 300, 16);
+  FStatus.SetBounds(712, 11, 184, 16);
 
   // het logvenster, met een balk erboven om het in en uit te klappen
   FLogPanel := TPanel.Create(Self);
@@ -238,7 +235,7 @@ begin
   Result := ChangeFileExt(ParamStr(0), '.ini');
 end;
 
-procedure TMainForm.SelectSaved(ABox: TComboBox; const AName: string);
+procedure TMainForm.SelectSaved(ABox: TChoiceBox; const AName: string);
 var
   i: Integer;
 begin

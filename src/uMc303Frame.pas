@@ -167,8 +167,8 @@ begin
   lblTitle.Font.Color := clWhite;
   lblTitle.SetBounds(16, 32, 200, 16);
 
-  FRegistry.AddLabel(300, 34, 60, 'value', True, taLeftJustify);
-  FValueName := FRegistry.AddLabel(350, 34, 260, '', False, taLeftJustify);
+  FRegistry.AddHead(300, 32, 70, 'value');
+  FValueName := FRegistry.AddLabel(380, 34, 230, '', False, taLeftJustify);
   FValueDisplay := TSegDisplay.Create(Self);
   FValueDisplay.Parent := FHeader;
   FValueDisplay.Digits := 3;

@@ -6,24 +6,20 @@ unit uMc303PageMixer1;
   het level (een fader), pan, TVF cutoff en resonance, envelope attack, decay en release, vibrato rate,
   depth en delay, en de sends naar chorus en reverb.
 
-  Het instrument is de naam van de toon in een lichtblauw vakje (bij een ritmepart de naam van de
-  ritmeset). Klikken opent een menu met een submenu per bank. De delen heten hier 1..16 en zijn de
+  Het instrument is een keuzebox (uChoiceBox) met de naam van de toon (bij een ritmepart de naam van
+  de ritmeset). De pijlen stappen, een klik opent een lijst per bank. De delen heten hier 1..16 en zijn de
   MIDI-kanalen van de sound module-modus. }
 
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Graphics, Menus, uKnobPaint, uMc303Sysex,
-  uMc303Tones, uMc303Registry, uMc303Page;
+  Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Graphics, uChoiceBox, uKnobPaint,
+  uMc303Sysex, uMc303Tones, uMc303Registry, uMc303Page;
 
 type
   TMixer1Page = class(TMc303Page)
   private
-    FToneMenu: TPopupMenu;
-    FToneMenuIndex: Integer;                    // de binding van het vakje waar het menu voor open is
-    procedure BuildToneMenu;
-    procedure BoxClick(Sender: TObject);
-    procedure ToneMenuClick(Sender: TObject);
+    procedure BoxChange(Sender: TObject);
     procedure RefreshTone(APart: Integer);
   protected
     procedure Build; override;
@@ -49,9 +45,6 @@ begin
   else
     Result := -1;
 end;
-
-const
-  cRhythmTag = 100000;                // Tag van een ritmeset in het menu: cRhythmTag + PC
 
 procedure TMixer1Page.Build;
 const
@@ -79,12 +72,11 @@ const
 var
   lPart, i, lY, lLeft, lRight, lWidth: Integer;
 begin
-  BuildToneMenu;
   with Registry do
   begin
-    AddLabel(0, 4, 42, 'part', True, taCenter);
-    AddLabel(44, 4, 28, 'on', True, taCenter);
-    AddLabel(74, 4, 170, 'instrument', True, taCenter);
+    AddHead(0, 4, 42, 'part');
+    AddHead(44, 4, 28, 'on');
+    AddHead(74, 4, 170, 'instrument');
     for i := 0 to cGroups - 1 do
     begin
       // het kopje midden boven zijn kolommen, zo breed als de tekst nodig heeft
@@ -93,10 +85,10 @@ begin
       lWidth := lRight - lLeft;
       if lWidth < Length(cGroupText[i]) * 7 + 8 then
         lWidth := Length(cGroupText[i]) * 7 + 8;
-      AddLabel((lLeft + lRight) div 2 - lWidth div 2, 4, lWidth, cGroupText[i], True, taCenter);
+      AddTitle((lLeft + lRight) div 2 - lWidth div 2, 4, lWidth, cGroupText[i]);
     end;
     for i := 0 to cCols - 1 do
-      AddLabel(cColX[i] - 8, 20, cColW[i] + 16, cColHead[i], False, taCenter, 7);
+      AddHead(cColX[i] - 8, 20, cColW[i] + 16, cColHead[i], 7, False);
 
     for lPart := 1 to MC303_PARTS do
     begin
@@ -105,8 +97,8 @@ begin
 
       CreateSwitch(mpRxNoteMessage, lPart, 50, lY + 6);
 
-      // de naam van het instrument; klikken opent het keuzemenu
-      CreateToneBox(lPart, 74, lY + 1, 170, 21, @BoxClick);
+      // het instrument: pijlen en een lijst om uit te kiezen
+      CreateToneBox(lPart, 74, lY + 1, 170, 21, @BoxChange);
 
       for i := 0 to cCols - 1 do
         if cColId[i] = mpPartLevel then
@@ -119,63 +111,20 @@ end;
 
 { ---- de instrumenten ---- }
 
-{ Een regel in een menu: een & in een naam (Brass&Strings) zou anders een sneltoets zijn. }
-function MenuText(const AName: string): string;
-begin
-  Result := StringReplace(AName, '&', '&&', [rfReplaceAll]);
-end;
-
-{ Het keuzemenu: een submenu per bank met zijn tonen, en een submenu met de ritmesets. }
-procedure TMixer1Page.BuildToneMenu;
+{ De gebruiker koos een instrument of ritmeset in de box van een part (met de pijlen of de lijst). }
+procedure TMixer1Page.BoxChange(Sender: TObject);
 var
-  lBank, i: Integer;
-  lParent, lItem: TMenuItem;
-begin
-  FToneMenu := TPopupMenu.Create(Self);
-  for lBank := 1 to MC303_BANKS do
-  begin
-    lParent := TMenuItem.Create(FToneMenu);
-    lParent.Caption := Format('%.2d  %s', [lBank, MenuText(Mc303BankName[lBank])]);
-    FToneMenu.Items.Add(lParent);
-    for i := Low(Mc303Tones) to High(Mc303Tones) do
-      if Mc303Tones[i].Bank = lBank then
-      begin
-        lItem := TMenuItem.Create(FToneMenu);
-        lItem.Caption := MenuText(Mc303Tones[i].Name);
-        lItem.Tag := Mc303ToneValue(Mc303Tones[i].Cc0, Mc303Tones[i].Pc);
-        lItem.OnClick := @ToneMenuClick;
-        lParent.Add(lItem);
-      end;
-  end;
-  lParent := TMenuItem.Create(FToneMenu);
-  lParent.Caption := 'Rhythm sets (for a rhythm part)';
-  FToneMenu.Items.Add(lParent);
-  for i := Low(Mc303RhythmSets) to High(Mc303RhythmSets) do
-  begin
-    lItem := TMenuItem.Create(FToneMenu);
-    lItem.Caption := MenuText(Mc303RhythmSets[i].Name);
-    lItem.Tag := cRhythmTag + Mc303RhythmSets[i].Pc;
-    lItem.OnClick := @ToneMenuClick;
-    lParent.Add(lItem);
-  end;
-end;
-
-procedure TMixer1Page.BoxClick(Sender: TObject);
-begin
-  FToneMenuIndex := (Sender as TPanel).Tag;
-  FToneMenu.PopUp(Mouse.CursorPos.X, Mouse.CursorPos.Y);
-end;
-
-procedure TMixer1Page.ToneMenuClick(Sender: TObject);
-var
+  lBox: TChoiceBox;
   lTag, lPart, lValue: Integer;
 begin
-  lTag := (Sender as TMenuItem).Tag;
-  lPart := Registry.Bind[FToneMenuIndex].Part;
-  if lTag >= cRhythmTag then
+  lBox := Sender as TChoiceBox;
+  if lBox.ItemIndex < 0 then Exit;
+  lTag := lBox.Tags[lBox.ItemIndex];
+  lPart := Registry.Bind[lBox.Tag].Part;
+  if lTag >= cToneRhythmTag then
     // een ritmeset kiest alleen het programmanummer; het bankgetal blijft zoals het was
     lValue := Mc303ToneValue(Mc303ToneCc0(Registry.CachedValue(mpToneNumber, lPart)),
-      lTag - cRhythmTag)
+      lTag - cToneRhythmTag)
   else
     lValue := lTag;
   SelectTone(lPart, lValue);

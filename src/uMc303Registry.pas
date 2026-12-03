@@ -21,10 +21,11 @@ interface
 
 uses
   Classes, SysUtils, Controls, StdCtrls, ExtCtrls, Graphics, uKnob, uKnobPaint, uSegDisplay,
-  uLedSwitch, uFader, uMc303Sysex, uMc303Tones;
+  uLedSwitch, uFader, uChoiceBox, uMc303Sysex, uMc303Tones;
 
 const
   cPanelGrey = $A4A0A0;              // het grijs van het oude programma (BGR)
+  cToneRhythmTag = 100000;           // Tag van een ritmeset in de instrumentlijst: cToneRhythmTag + PC
 
 type
   { Een knop, fader of schakelaar is veranderd: AId is de parameter, APart het deel, AValue de
@@ -49,7 +50,7 @@ type
     Fader: TFader;
     Switch: TLedSwitch;
     Display: TSegDisplay;
-    Box: TPanel;                                // de naam van het instrument (Tone Number)
+    Box: TChoiceBox;                            // de naam van het instrument (Tone Number)
   end;
 
   TMc303Registry = class
@@ -71,6 +72,7 @@ type
     procedure ControlEnter(Sender: TObject);
     procedure ControlLeave(Sender: TObject);
     procedure HookHover(AControl: TControl; AIndex: Integer);
+    procedure ShowTone(ABox: TChoiceBox; APart, AValue: Integer);
   public
     constructor Create;
 
@@ -80,16 +82,25 @@ type
     property BuildParent: TWinControl read FBuildParent write FBuildParent;
     function AddLabel(ALeft, ATop, AWidth: Integer; const ACaption: string; ABold: Boolean = True;
       AAlignment: TAlignment = taCenter; ASize: Integer = 0): TLabel;
+    { De opschriften van het oude programma, zoals op het apparaat: AddHead is wit op zwart (een kop
+      boven een kolom of knop), AddTitle is zwart op wit (de titel van een groep). ASize 0 is de
+      gewone letter; een kleine letter (7 of 8) krijgt een lagere balk. }
+    function AddHead(ALeft, ATop, AWidth: Integer; const ACaption: string; ASize: Integer = 0;
+      ABold: Boolean = True): TLabel;
+    function AddTitle(ALeft, ATop, AWidth: Integer; const ACaption: string;
+      AAlignment: TAlignment = taCenter; ASize: Integer = 0): TLabel;
     function NewBinding(AId: TMc303ParamId; APart: Integer; AKnob: TKnob; ASwitch: TLedSwitch;
       ADisplay: TSegDisplay): Integer;
     function CreateKnob(AId: TMc303ParamId; APart, ALeft, ATop, AWidth, AHeight: Integer;
       AStyle: TKnobStyle; const ALabels: array of string): TKnob;
     function CreateFader(AId: TMc303ParamId; APart, ALeft, ATop, AWidth, AHeight: Integer): TFader;
     function CreateSwitch(AId: TMc303ParamId; APart, ALeft, ATop: Integer): TLedSwitch;
-    { Het lichtblauwe vakje met de naam van het instrument van een part (Tone Number). Een klik roept
-      AOnClick aan; Sender.Tag is de plek van het vakje in het register. }
+    { De keuzebox met het instrument van een part (Tone Number): pijlen en een lijst per bank, met
+      onderaan de ritmesets. Een keuze van de gebruiker roept AOnChange aan; Sender.Tag is de plek van
+      de box in het register en Tags[ItemIndex] is de toonwaarde, of cToneRhythmTag + PC voor een
+      ritmeset. }
     function CreateToneBox(APart, ALeft, ATop, AWidth, AHeight: Integer;
-      AOnClick: TNotifyEvent): TPanel;
+      AOnChange: TNotifyEvent): TChoiceBox;
     { Een systeemparameter-knop met een kopje erboven (en bij een ronde knop een display eronder). }
     function AddKnob(AId: TMc303ParamId; ALeft, ATop: Integer; AStyle: TKnobStyle;
       const ACaption: string; const ALabels: array of string; AWidth, AHeight: Integer): TKnob;
@@ -180,6 +191,29 @@ begin
   Result.SetBounds(ALeft, ATop, AWidth, 16);
 end;
 
+{ Een opschrift als balk: het label krijgt een eigen kleur (en is dus niet meer doorzichtig). }
+function TMc303Registry.AddHead(ALeft, ATop, AWidth: Integer; const ACaption: string; ASize: Integer;
+  ABold: Boolean): TLabel;
+begin
+  Result := AddLabel(ALeft, ATop, AWidth, ACaption, ABold, taCenter, ASize);
+  Result.Transparent := False;
+  Result.Color := clBlack;
+  Result.Font.Color := clWhite;
+  Result.Layout := tlCenter;
+  if (ASize > 0) and (ASize <= 8) then
+    Result.Height := 14;
+end;
+
+function TMc303Registry.AddTitle(ALeft, ATop, AWidth: Integer; const ACaption: string;
+  AAlignment: TAlignment; ASize: Integer): TLabel;
+begin
+  Result := AddLabel(ALeft, ATop, AWidth, ACaption, True, AAlignment, ASize);
+  Result.Transparent := False;
+  Result.Color := clWhite;
+  Result.Font.Color := clBlack;
+  Result.Layout := tlCenter;
+end;
+
 function TMc303Registry.NewBinding(AId: TMc303ParamId; APart: Integer; AKnob: TKnob;
   ASwitch: TLedSwitch; ADisplay: TSegDisplay): Integer;
 begin
@@ -246,27 +280,32 @@ begin
 end;
 
 function TMc303Registry.CreateToneBox(APart, ALeft, ATop, AWidth, AHeight: Integer;
-  AOnClick: TNotifyEvent): TPanel;
+  AOnChange: TNotifyEvent): TChoiceBox;
 var
-  lIndex: Integer;
+  lIndex, lBank, i: Integer;
 begin
-  Result := TPanel.Create(FBuildOwner);
+  Result := TChoiceBox.Create(FBuildOwner);
   Result.Parent := FBuildParent;
   Result.SetBounds(ALeft, ATop, AWidth, AHeight);
-  Result.BevelOuter := bvLowered;
-  Result.Alignment := taLeftJustify;
-  Result.ParentColor := False;
-  Result.Color := $F0C8A0;                       // het lichtblauw van het oude programma (BGR)
-  Result.ParentFont := False;
   Result.Font.Size := 8;
-  Result.Cursor := crHandPoint;
-  Result.Hint := 'Click to choose the instrument';
+  // per bank een kopje met zijn tonen, en onderaan de ritmesets
+  for lBank := 1 to MC303_BANKS do
+  begin
+    Result.AddHeader(Format('%.2d  %s', [lBank, Mc303BankName[lBank]]));
+    for i := Low(Mc303Tones) to High(Mc303Tones) do
+      if Mc303Tones[i].Bank = lBank then
+        Result.AddItem(Mc303Tones[i].Name, Mc303ToneValue(Mc303Tones[i].Cc0, Mc303Tones[i].Pc));
+  end;
+  Result.AddHeader('Rhythm sets (for a rhythm part)');
+  for i := Low(Mc303RhythmSets) to High(Mc303RhythmSets) do
+    Result.AddItem(Mc303RhythmSets[i].Name, cToneRhythmTag + Mc303RhythmSets[i].Pc);
+  Result.Hint := 'Choose the instrument';
   lIndex := NewBinding(mpToneNumber, APart, nil, nil, nil);
   FBind[lIndex].Box := Result;
   Result.Tag := lIndex;
   HookHover(Result, lIndex);
-  Result.OnClick := AOnClick;
-  Result.Caption := ToneCaption(APart, CachedValue(mpToneNumber, APart));
+  Result.OnChange := AOnChange;
+  ShowTone(Result, APart, CachedValue(mpToneNumber, APart));
 end;
 
 function TMc303Registry.AddKnob(AId: TMc303ParamId; ALeft, ATop: Integer; AStyle: TKnobStyle;
@@ -275,7 +314,7 @@ var
   lDisplay: TSegDisplay;
 begin
   Result := CreateKnob(AId, 0, ALeft, ATop, AWidth, AHeight, AStyle, ALabels);
-  AddLabel(ALeft, ATop - 18, AWidth, ACaption);
+  AddHead(ALeft, ATop - 18, AWidth, ACaption);
   if AStyle = ksDial then
   begin
     // de waarde op een LED-display onder de knop (drie cijfers, zoals de 0-127 van de MC-303)
@@ -299,7 +338,7 @@ var
   lKnob: TKnob;
   lDisplay: TSegDisplay;
 begin
-  AddLabel(ALeft - (cCell - cDial) div 2, ATop - 18, cCell, ACaption, True, taCenter, 8);
+  AddHead(ALeft - (cCell - cDial) div 2, ATop - 18, cCell, ACaption, 8);
   lKnob := CreateKnob(AId, APart, ALeft, ATop, cDial, cDial, ksDial, []);
   Result := lKnob.Tag;
   lDisplay := TSegDisplay.Create(FBuildOwner);
@@ -339,6 +378,22 @@ begin
   Result := FCache[AId, APart];                 // staat standaard op de standaardwaarde
 end;
 
+{ Zet het instrument in de box en kiest het bijbehorende item, zodat de pijlen vanaf daar stappen.
+  Een waarde die niet in de lijst staat komt als tekst in de box. }
+procedure TMc303Registry.ShowTone(ABox: TChoiceBox; APart, AValue: Integer);
+var
+  lIndex: Integer;
+begin
+  if CachedValue(mpUseForRhythm, APart) <> 0 then
+    lIndex := ABox.IndexOfTag(cToneRhythmTag + Mc303TonePc(AValue))
+  else
+    lIndex := ABox.IndexOfTag(AValue);
+  if lIndex >= 0 then
+    ABox.ItemIndex := lIndex
+  else
+    ABox.Text := ToneCaption(APart, AValue);
+end;
+
 function TMc303Registry.ToneCaption(APart, AValue: Integer): string;
 begin
   Result := Mc303ToneText(AValue, CachedValue(mpUseForRhythm, APart) <> 0);
@@ -351,7 +406,7 @@ begin
     if Switch <> nil then
       Switch.SetCheckedSilent(AValue <> 0);
     if Box <> nil then
-      Box.Caption := ToneCaption(Part, AValue);
+      ShowTone(Box, Part, AValue);
     if Fader <> nil then
       Fader.SetValueSilent(AValue);
     if Knob <> nil then

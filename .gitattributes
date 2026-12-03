@@ -1,0 +1,2 @@
+# Shell-scripts moeten LF-regeleinden houden, anders werkt bash ze niet (CRLF geeft "$: command not found").
+*.sh text eol=lf

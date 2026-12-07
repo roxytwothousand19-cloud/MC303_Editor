@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MC-303 Editor manual - roxyroxstar</title>
+  <meta name="description" content="Short manual for the MC-303 Editor: connecting, the pages, saving and copying parts." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header>
+  <h1>MC-303 Editor: manual</h1>
+  <p class="tagline">What the editor does and how to use it.</p>
+</header>
+
+<main>
+  <p>The editor changes the sounds and settings of a Roland MC-303 in <b>Sound Module mode</b> from
+     your computer over MIDI. It is still in development and has not been tested on a real MC-303 yet,
+     so do not rely on it for settings you cannot afford to lose.</p>
+
+  <ul class="plain">
+    <li><a href="#start">Getting started</a></li>
+    <li><a href="#controls">Using the controls</a></li>
+    <li><a href="#effects">Sys-effects</a>, <a href="#mixer">Mixer setup 1 and 2</a>,
+        <a href="#lfo">LFO / ADSR</a>, <a href="#drum">Drum setup</a>, <a href="#scale">Scale tune</a>,
+        <a href="#patterns">Patterns</a></li>
+    <li><a href="#files">Saving, loading and copying</a></li>
+    <li><a href="#trouble">If it does not work</a></li>
+  </ul>
+
+  <h2 id="start">Getting started</h2>
+  <ul class="plain">
+    <li>Connect your MIDI interface both ways: interface <b>OUT</b> to MC-303 <b>IN</b>, and MC-303
+        <b>OUT</b> to interface <b>IN</b>.</li>
+    <li>Put the MC-303 in Sound Module mode (see its owner's manual).</li>
+    <li>Choose the <b>MIDI in</b> and <b>out</b> ports at the top and click <b>Connect</b>. The editor
+        reads the current values, so the knobs go to where the MC-303 is.</li>
+  </ul>
+  <p>The editor opens on the <b>MIDI setup</b> page. It checks the port, the connection and whether
+     the MC-303 answers. Click a line to test again; the port line chooses the next port. The tab stays
+     orange as long as something is wrong.</p>
+  <div class="shots one">
+    <figure><a href="img/mc303-midi-setup.png"><img src="img/mc303-midi-setup.png" alt="MIDI setup page" loading="lazy" /></a></figure>
+  </div>
+
+  <h2 id="controls">Using the controls</h2>
+  <ul class="plain">
+    <li>Choose a page with the <b>tabs</b> or the large knob at the top right.</li>
+    <li><b>Knobs:</b> drag up or down, or use the mouse wheel. <b>Faders:</b> click or drag.</li>
+    <li><b>Shift</b> while dragging gives fine control. Shift with the wheel takes bigger steps.</li>
+    <li><b>Double-click</b> a knob or fader to put it back to its default.</li>
+    <li>Hover over a control to see its name and value in the display at the top.</li>
+    <li><b>Master</b> volume, pan and key shift are at the top of every page.</li>
+    <li>The <b>size</b> box shows the editor at 100, 85 or 70%.</li>
+  </ul>
+  <p>Changes are sent to the MC-303 right away.</p>
+
+  <h2 id="effects">Sys-effects</h2>
+  <div class="shots one">
+    <figure><a href="img/mc303-sys-effects.png"><img src="img/mc303-sys-effects.png" alt="Sys-effects page" loading="lazy" /></a></figure>
+  </div>
+  <p>Delay/reverb, flanger/chorus, master tune and the <b>voice reserve</b>: how many notes each part
+     can always play, at most 28 in total.</p>
+
+  <h2 id="mixer">Mixer setup 1 and 2</h2>
+  <div class="shots">
+    <figure><a href="img/mc303-mixer-setup-1.png"><img src="img/mc303-mixer-setup-1.png" alt="Mixer setup 1" loading="lazy" /></a></figure>
+    <figure><a href="img/mc303-mixer-setup-2.png"><img src="img/mc303-mixer-setup-2.png" alt="Mixer setup 2" loading="lazy" /></a></figure>
+  </div>
+  <p>One row per part. Parts 1-16 receive on MIDI channels 1-16 by default; channel 10 is rhythm.</p>
+  <ul class="plain">
+    <li><b>Setup 1:</b> on/off, instrument (use the arrows or click the name for the list), level, pan,
+        filter, envelope, vibrato, chorus and reverb send, and receive channel.</li>
+    <li><b>Setup 2:</b> velocity, key range, controller numbers, pitch, rhythm map, assign mode and the
+        receive switches.</li>
+  </ul>
+
+  <h2 id="lfo">LFO / ADSR</h2>
+  <div class="shots one">
+    <figure><a href="img/mc303-lfo-adsr.png"><img src="img/mc303-lfo-adsr.png" alt="LFO and ADSR page" loading="lazy" /></a></figure>
+  </div>
+  <p>Pick a part with the buttons 1-16. Set the LFO wave form, attack, decay and release, and what
+     each controller (mod, bend, aftertouch, CC1, CC2) does to pitch, filter, level and the two LFOs.
+     The MC-303 has no sustain, so the drawing is only a sketch. Values are shown as 0-127.</p>
+
+  <h2 id="drum">Drum setup</h2>
+  <div class="shots one">
+    <figure><a href="img/mc303-drum-setup.png"><img src="img/mc303-drum-setup.png" alt="Drum setup page" loading="lazy" /></a></figure>
+  </div>
+  <p>Choose <b>MAP 1</b> or <b>MAP 2</b>. For every drum note you set pitch, level, pan, reverb and
+     chorus send, assign group and the note on/off switches. <b>Sound names of</b> chooses which rhythm
+     set the names come from.</p>
+
+  <h2 id="scale">Scale tune</h2>
+  <div class="shots one">
+    <figure><a href="img/mc303-scale-tune.png"><img src="img/mc303-scale-tune.png" alt="Scale tune page" loading="lazy" /></a></figure>
+  </div>
+  <p>Fine-tune each of the twelve notes of a part from -64 to +63 cent. The buttons set an example
+     tuning: equal, just (key of C) or Arabian.</p>
+
+  <h2 id="patterns">Patterns</h2>
+  <div class="shots one">
+    <figure><a href="img/mc303-patterns.png"><img src="img/mc303-patterns.png" alt="Patterns page" loading="lazy" /></a></figure>
+  </div>
+  <p>Searchable lists of the preset patterns, phrases and arpeggio styles. This is a reference only:
+     nothing is sent to the MC-303.</p>
+
+  <h2 id="files">Saving, loading and copying</h2>
+  <ul class="plain">
+    <li><b>Save</b> writes the settings the editor knows to a <b>.mc303</b> file. Mixer setup 2, LFO and
+        drum setup are only read when you open them, so open those pages first.</li>
+    <li><b>Load</b> reads such a file. When connected it <b>overwrites</b> the settings on the MC-303
+        (the editor asks first). A large file takes a while to send.</li>
+    <li><b>Copy part</b> copies the settings of one part to another part or to all parts. The receive
+        channel is not copied.</li>
+  </ul>
+
+  <h2 id="trouble">If it does not work</h2>
+  <ul class="plain">
+    <li><b>No answer:</b> check that the MC-303 is on, check both cables and ports, and test again on
+        the MIDI setup page.</li>
+    <li><b>A part does not react:</b> check that the MC-303 is in Sound Module mode and look at the
+        part's receive channel.</li>
+    <li><b>MIDI log</b> at the bottom shows every message sent (TX) and received (RX).</li>
+  </ul>
+</main>
+
+<footer>
+  <p>Roland and MC-303 are trademarks of Roland Corporation. This site is not affiliated with Roland.</p>
+</footer>
+</body>
+</html>

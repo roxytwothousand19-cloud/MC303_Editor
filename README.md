@@ -6,23 +6,23 @@ The editor is written in Lazarus (LCL). The editor screen is a frame (`TMc303Fra
 editor can run as a stand-alone program (`MC303.lpr`, a window that holds the frame) and later be
 hosted inside the VSR-880 recorder software.
 
-## Shared code (RolandSysShared)
+## Shared code (RolandShared)
 
 The Roland SysEx code (`uRolandSysEx`, `uRolandChannel`), RtMidi (the Pascal binding, DLLs and static
 libraries) and the reusable controls (knob, fader, LED display, glass button, ...) live in a separate
 repository,
-[RolandSysShared](https://codeberg.org/RamonvanderSluis/RolandSysShared), which is shared with the
+[RolandShared](https://codeberg.org/RamonvanderSluis/RolandShared), which is shared with the
 VSR-880 recorder software. It is not part of this repository, so clone it as a folder named
-`shared`, next to this project:
+`RolandShared`, next to this project:
 
 ```
 delphi\
-  shared\          <- git clone https://codeberg.org/RamonvanderSluis/RolandSysShared.git shared
+  RolandShared\          <- git clone https://codeberg.org/RamonvanderSluis/RolandShared.git RolandShared
   MC303_V2\        <- this project
 ```
 
-The project expects it at `..\shared` (the unit search path in `MC303.lpi` has `..\shared`,
-`..\shared\controls` and `..\shared\rtmidi\rtmidi-dll`). `RtMidi.pas` finds `rtmidi.dll` in `shared\rtmidi\rtmidi-dll\Win32`
+The project expects it at `..\RolandShared` (the unit search path in `MC303.lpi` has `..\RolandShared`,
+`..\RolandShared\controls` and `..\RolandShared\rtmidi\rtmidi-dll`). `RtMidi.pas` finds `rtmidi.dll` in `RolandShared\rtmidi\rtmidi-dll\Win32`
 by itself when you run the program from the IDE or from `bin\`.
 
 ## Building
@@ -36,7 +36,7 @@ Documents\
   lazarus-packages\
     bgrabitmap\bgrabitmap\   <- the BGRABitmap units
   delphi\
-    shared\
+    RolandShared\
     MC303_V2\
 ```
 
@@ -210,10 +210,10 @@ and `OnNeedRange`).
 ## Reusable controls
 
 The knobs, faders, LED displays, LED switches, glass buttons, the envelope drawing and the scaler are not
-part of this repository: they live in [RolandSysShared](https://codeberg.org/RamonvanderSluis/RolandSysShared)
-(`shared\controls`), so the VSR-880 software and other programs can use them too. They are plain units,
+part of this repository: they live in [RolandShared](https://codeberg.org/RamonvanderSluis/RolandShared)
+(`RolandShared\controls`), so the VSR-880 software and other programs can use them too. They are plain units,
 not registered components: create them in code (see `src\uMc303Registry.pas` and the pages). The project
-files have `..\shared\controls` in the unit search path. What each one does, the layers (model, paint and
+files have `..\RolandShared\controls` in the unit search path. What each one does, the layers (model, paint and
 LCL control) and how to preview them are described in the README of that repository.
 
 What this editor adds on top is in `uMc303Registry` (which parameter a control shows, with a copy of every
@@ -230,13 +230,13 @@ Console programs, built with FPC from the `tests` folder:
 
 ```
 mkdir ..\.build
-fpc -Fu..\src -Fu..\..\shared -FE..\.build -FU..\.build TestMc303Sysex.pas
+fpc -Fu..\src -Fu..\..\RolandShared -FE..\.build -FU..\.build TestMc303Sysex.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestMc303Tones.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestMidiChecks.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestDrums.pas
-fpc -Fu..\src -Fu..\..\shared -FE..\.build -FU..\.build TestSettings.pas
+fpc -Fu..\src -Fu..\..\RolandShared -FE..\.build -FU..\.build TestSettings.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestPatterns.pas
-fpc -Fu..\..\shared\rtmidi\rtmidi-dll -FE..\.build -FU..\.build ListMidiPorts.pas
+fpc -Fu..\..\RolandShared\rtmidi\rtmidi-dll -FE..\.build -FU..\.build ListMidiPorts.pas
 ```
 
 - `TestMc303Sysex` checks the MC-303 SysEx messages against the examples in the Roland documentation,
@@ -269,7 +269,7 @@ lazbuild TestFrame.lpi
 ```
 
 The tests of the controls (`TestKnobModel`, `TestSegModel`, `TestFaderModel`, `TestEnvelope`) and the
-`KnobSheet` preview tool are in RolandSysShared (`shared\tests`), next to the controls themselves.
+`KnobSheet` preview tool are in RolandShared (`RolandShared\tests`), next to the controls themselves.
 
 ## Screenshots
 

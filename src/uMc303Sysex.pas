@@ -6,7 +6,7 @@ unit uMc303Sysex;
 
 { De SysEx-parameters van de Roland MC-303 als gewone gegevens (MIDI Implementation, Section 3,
   "Parameter Address Map", model-ID 00 03). Geen MIDI-toegang en geen UI: de unit maakt alleen
-  de berichten; het bouwen zelf doet uRolandSysEx (repo RolandSysShared).
+  de berichten; het bouwen zelf doet uRolandSysEx (repo RolandShared).
 
   Een adres is 4 bytes: 00 40 <derde> <offset>.
     - Systeemparameters: derde byte 00 of 01.

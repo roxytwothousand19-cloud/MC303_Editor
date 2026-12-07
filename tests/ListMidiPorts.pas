@@ -3,10 +3,10 @@ program ListMidiPorts;
 {$MODE Delphi}
 {$APPTYPE CONSOLE}
 
-{ Controleert dat de gedeelde RtMidi (shared\rtmidi) laadt en de MIDI-poorten ziet.
+{ Controleert dat de gedeelde RtMidi (RolandShared\rtmidi) laadt en de MIDI-poorten ziet.
   Bouwen met FPC, vanuit deze map:
-    fpc -Fu..\..\shared\rtmidi\rtmidi-dll -FE..\.build -FU..\.build ListMidiPorts.pas
-  De exe staat in ..\.build; de DLL wordt gezocht in shared\rtmidi\rtmidi-dll\Win32. }
+    fpc -Fu..\..\RolandShared\rtmidi\rtmidi-dll -FE..\.build -FU..\.build ListMidiPorts.pas
+  De exe staat in ..\.build; de DLL wordt gezocht in RolandShared\rtmidi\rtmidi-dll\Win32. }
 
 uses
   SysUtils, RtMidi;

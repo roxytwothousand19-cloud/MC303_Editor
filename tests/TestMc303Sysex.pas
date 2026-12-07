@@ -6,7 +6,7 @@ program TestMc303Sysex;
 { Controleert uMc303Sysex met de berichten uit de Roland-documentatie: "MC-303 System Exclusive
   Messages" (SN60, Rx. Note Message van alle 16 parts) en "Advanced MIDI Programming with the
   MC-303" (voorbeelden). Bouwen met FPC, vanuit deze map:
-    fpc -Fu..\src -Fu..\..\shared TestMc303Sysex.pas }
+    fpc -Fu..\src -Fu..\..\RolandShared TestMc303Sysex.pas }
 
 uses
   SysUtils, uRolandSysEx, uMc303Sysex;

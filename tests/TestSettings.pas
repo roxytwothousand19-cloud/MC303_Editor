@@ -5,7 +5,7 @@ program TestSettings;
 
 { Controleert het instellingenbestand (uMc303Settings): de regels, het teruglezen van elke parameter
   en wat er met ongeldige regels gebeurt. Bouwen met FPC, vanuit deze map:
-    fpc -Fu..\src -Fu..\..\shared -FE..\.build -FU..\.build TestSettings.pas }
+    fpc -Fu..\src -Fu..\..\RolandShared -FE..\.build -FU..\.build TestSettings.pas }
 
 uses
   SysUtils, uMc303Sysex, uMc303Settings;

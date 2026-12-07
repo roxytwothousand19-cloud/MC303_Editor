@@ -101,15 +101,15 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\shared\controls\uScaler.pas"/>
+        <Filename Value="..\RolandShared\controls\uScaler.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\shared\controls\uGlassButton.pas"/>
+        <Filename Value="..\RolandShared\controls\uGlassButton.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\shared\controls\uChoiceBox.pas"/>
+        <Filename Value="..\RolandShared\controls\uChoiceBox.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
@@ -151,59 +151,59 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\shared\controls\uKnobModel.pas"/>
+        <Filename Value="..\RolandShared\controls\uKnobModel.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\shared\controls\uKnobPaint.pas"/>
+        <Filename Value="..\RolandShared\controls\uKnobPaint.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\shared\controls\uKnob.pas"/>
+        <Filename Value="..\RolandShared\controls\uKnob.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\shared\controls\uSegModel.pas"/>
+        <Filename Value="..\RolandShared\controls\uSegModel.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\shared\controls\uSegPaint.pas"/>
+        <Filename Value="..\RolandShared\controls\uSegPaint.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\shared\controls\uSegDisplay.pas"/>
+        <Filename Value="..\RolandShared\controls\uSegDisplay.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\shared\uRolandSysEx.pas"/>
+        <Filename Value="..\RolandShared\uRolandSysEx.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\shared\controls\uLedSwitch.pas"/>
+        <Filename Value="..\RolandShared\controls\uLedSwitch.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\shared\controls\uEnvelopeModel.pas"/>
+        <Filename Value="..\RolandShared\controls\uEnvelopeModel.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\shared\controls\uEnvelopeView.pas"/>
+        <Filename Value="..\RolandShared\controls\uEnvelopeView.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\shared\controls\uFaderModel.pas"/>
+        <Filename Value="..\RolandShared\controls\uFaderModel.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\shared\controls\uFaderPaint.pas"/>
+        <Filename Value="..\RolandShared\controls\uFaderPaint.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\shared\controls\uFader.pas"/>
+        <Filename Value="..\RolandShared\controls\uFader.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\shared\uRolandChannel.pas"/>
+        <Filename Value="..\RolandShared\uRolandChannel.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
     </Units>
@@ -216,7 +216,7 @@
     </Target>
     <SearchPaths>
       <IncludeFiles Value="$(ProjOutDir)"/>
-      <OtherUnitFiles Value="src;..\shared;..\shared\controls;..\shared\rtmidi\rtmidi-dll;..\..\lazarus-packages\bgrabitmap\bgrabitmap"/>
+      <OtherUnitFiles Value="src;..\RolandShared;..\RolandShared\controls;..\RolandShared\rtmidi\rtmidi-dll;..\..\lazarus-packages\bgrabitmap\bgrabitmap"/>
       <UnitOutputDirectory Value="lib\$(TargetCPU)-$(TargetOS)"/>
     </SearchPaths>
     <Linking>

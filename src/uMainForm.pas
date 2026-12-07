@@ -12,7 +12,7 @@ interface
 uses
   Classes, SysUtils, StrUtils, Forms, Controls, StdCtrls, ExtCtrls, Dialogs, IniFiles,
   uGlassButton, uChoiceBox, uMc303Registry, uMc303Frame, uMc303Sysex, uMc303MidiChecks, uMc303Settings, uMc303CopyDialog, uRolandSysEx,
-  uRolandChannel;
+  uRolandChannel, uRolandConnection;
 
 type
   TMainForm = class(TForm)
@@ -63,7 +63,6 @@ type
     procedure ChannelMidi(Sender: TObject; AOutgoing: Boolean; const ABytes: TBytes);
     procedure RequestAll;
     procedure UpdateStatus;
-    function IniName: string;
   public
     constructor Create(TheOwner: TComponent); override;
     destructor Destroy; override;
@@ -213,22 +212,12 @@ begin
   SetLogOpen(True);
 end;
 
-function TMainForm.IniName: string;
-begin
-  Result := ChangeFileExt(ParamStr(0), '.ini');
-end;
-
 procedure TMainForm.SelectSaved(ABox: TChoiceBox; const AName: string);
 var
   i: Integer;
 begin
-  if AName = '' then Exit;
-  i := ABox.Items.IndexOf(AName);
-  if i < 0 then
-    for i := 0 to ABox.Items.Count - 1 do
-      if RolandStripPortIndex(ABox.Items[i]) = RolandStripPortIndex(AName) then
-        Break;
-  if (i >= 0) and (i < ABox.Items.Count) then
+  i := RolandFindPort(ABox.Items, AName);
+  if i >= 0 then
     ABox.ItemIndex := i;
 end;
 
@@ -236,6 +225,7 @@ procedure TMainForm.FillPorts;
 var
   lIns, lOuts: TStringList;
   lIni: TIniFile;
+  lInName, lOutName: string;
 begin
   lIns := TStringList.Create;
   lOuts := TStringList.Create;
@@ -247,10 +237,11 @@ begin
     lOuts.Free;
     lIns.Free;
   end;
-  lIni := TIniFile.Create(IniName);
+  lIni := TIniFile.Create(RolandIniName);
   try
-    SelectSaved(FInBox, lIni.ReadString('midi', 'in', ''));
-    SelectSaved(FOutBox, lIni.ReadString('midi', 'out', ''));
+    RolandReadPorts(lIni, lInName, lOutName);
+    SelectSaved(FInBox, lInName);
+    SelectSaved(FOutBox, lOutName);
     FScaleBox.ItemIndex := lIni.ReadInteger('view', 'size', 0);
     SetLogOpen(lIni.ReadBool('view', 'log', True));
     FFilesDir := lIni.ReadString('files', 'dir', '');
@@ -266,10 +257,9 @@ var
   lIni: TIniFile;
 begin
   try
-    lIni := TIniFile.Create(IniName);
+    lIni := TIniFile.Create(RolandIniName);
     try
-      if FInBox.ItemIndex >= 0 then lIni.WriteString('midi', 'in', FInBox.Text);
-      if FOutBox.ItemIndex >= 0 then lIni.WriteString('midi', 'out', FOutBox.Text);
+      RolandWritePorts(lIni, FInBox.Text, FOutBox.Text);
       if FScaleBox.ItemIndex >= 0 then lIni.WriteInteger('view', 'size', FScaleBox.ItemIndex);
       lIni.WriteBool('view', 'log', FLogOpen);
       if FFilesDir <> '' then lIni.WriteString('files', 'dir', FFilesDir);
@@ -297,14 +287,10 @@ end;
 { Opent de gekozen poorten en vraagt wat de MC-303 nu heeft. }
 procedure TMainForm.DoConnect;
 begin
-  if (FInBox.ItemIndex < 0) or (FOutBox.ItemIndex < 0) then
-    Exit;
-  if FChannel.Open(RolandStripPortIndex(FInBox.Text), RolandStripPortIndex(FOutBox.Text)) then
+  if RolandConnect(FChannel, FInBox.Text, FOutBox.Text) then
   begin
     FConnect.Caption := 'Disconnect';
     SaveSettings;
-    FChannel.ResetAnswer;
-    FChannel.RequestIdentity;
     RequestAll;
     Editor.RequestVisible;
     FTestUntil := GetTickCount64 + 2000;
@@ -650,12 +636,7 @@ end;
 
 procedure TMainForm.ChannelMidi(Sender: TObject; AOutgoing: Boolean; const ABytes: TBytes);
 begin
-  if AOutgoing then
-    FLog.Lines.Add('TX ' + RolandHexString(ABytes))
-  else
-    FLog.Lines.Add('RX ' + RolandHexString(ABytes));
-  while FLog.Lines.Count > cMaxLogLines do
-    FLog.Lines.Delete(0);
+  RolandLogMidi(FLog.Lines, AOutgoing, ABytes, cMaxLogLines);
   FLog.SelStart := Length(FLog.Text);
   FLog.SelLength := 0;
 end;

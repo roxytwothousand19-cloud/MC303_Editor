@@ -81,32 +81,6 @@ const
   cLogBarHeight = 34;                  // de balk boven het log
   cLogHeight = 110;                    // het logvenster zelf als het open is
 
-{ "Steinberg UR22-1 0" -> "Steinberg UR22-1": Windows zet een volgnummer achter de poortnaam, dat
-  kan bij een andere aansluiting veranderen. }
-function StripPortIndex(const AName: string): string;
-var
-  lPos: Integer;
-begin
-  Result := Trim(AName);
-  lPos := Length(Result);
-  while (lPos > 0) and (Result[lPos] in ['0'..'9']) do
-    Dec(lPos);
-  if (lPos > 0) and (lPos < Length(Result)) and (Result[lPos] = ' ') then
-    Result := Trim(Copy(Result, 1, lPos));
-end;
-
-function HexString(const ABytes: TBytes): string;
-var
-  i: Integer;
-begin
-  Result := '';
-  for i := 0 to High(ABytes) do
-  begin
-    if i > 0 then Result := Result + ' ';
-    Result := Result + IntToHex(ABytes[i], 2);
-  end;
-end;
-
 constructor TMainForm.Create(TheOwner: TComponent);
 begin
   inherited Create(TheOwner);
@@ -252,7 +226,7 @@ begin
   i := ABox.Items.IndexOf(AName);
   if i < 0 then
     for i := 0 to ABox.Items.Count - 1 do
-      if StripPortIndex(ABox.Items[i]) = StripPortIndex(AName) then
+      if RolandStripPortIndex(ABox.Items[i]) = RolandStripPortIndex(AName) then
         Break;
   if (i >= 0) and (i < ABox.Items.Count) then
     ABox.ItemIndex := i;
@@ -325,7 +299,7 @@ procedure TMainForm.DoConnect;
 begin
   if (FInBox.ItemIndex < 0) or (FOutBox.ItemIndex < 0) then
     Exit;
-  if FChannel.Open(StripPortIndex(FInBox.Text), StripPortIndex(FOutBox.Text)) then
+  if FChannel.Open(RolandStripPortIndex(FInBox.Text), RolandStripPortIndex(FOutBox.Text)) then
   begin
     FConnect.Caption := 'Disconnect';
     SaveSettings;
@@ -394,8 +368,8 @@ var
   lStatus: TMidiStatus;
   lModel: TBytes;
 begin
-  lStatus.InName := StripPortIndex(FInBox.Text);
-  lStatus.OutName := StripPortIndex(FOutBox.Text);
+  lStatus.InName := RolandStripPortIndex(FInBox.Text);
+  lStatus.OutName := RolandStripPortIndex(FOutBox.Text);
   lStatus.Connected := FChannel.Connected;
   lStatus.TxCount := FChannel.TxCount;
   lStatus.RxCount := FChannel.RxCount;
@@ -677,9 +651,9 @@ end;
 procedure TMainForm.ChannelMidi(Sender: TObject; AOutgoing: Boolean; const ABytes: TBytes);
 begin
   if AOutgoing then
-    FLog.Lines.Add('TX ' + HexString(ABytes))
+    FLog.Lines.Add('TX ' + RolandHexString(ABytes))
   else
-    FLog.Lines.Add('RX ' + HexString(ABytes));
+    FLog.Lines.Add('RX ' + RolandHexString(ABytes));
   while FLog.Lines.Count > cMaxLogLines do
     FLog.Lines.Delete(0);
   FLog.SelStart := Length(FLog.Text);

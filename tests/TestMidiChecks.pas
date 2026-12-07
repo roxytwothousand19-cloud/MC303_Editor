@@ -5,10 +5,10 @@ program TestMidiChecks;
 
 { Controleert de regels van de MIDI-pagina (uMc303MidiChecks): welke regels kloppen bij welke stand van
   de verbinding, de teksten en het vergelijken. Bouwen met FPC, vanuit deze map:
-    fpc -Fu..\src -FE..\.build -FU..\.build TestMidiChecks.pas }
+    fpc -Fu..\src -Fu..\..\RolandShared -FE..\.build -FU..\.build TestMidiChecks.pas }
 
 uses
-  SysUtils, uMc303MidiChecks;
+  SysUtils, uRolandMidiCheck, uMc303MidiChecks;
 
 var
   gFails: Integer = 0;

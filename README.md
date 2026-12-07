@@ -232,7 +232,7 @@ Console programs, built with FPC from the `tests` folder:
 mkdir ..\.build
 fpc -Fu..\src -Fu..\..\RolandShared -FE..\.build -FU..\.build TestMc303Sysex.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestMc303Tones.pas
-fpc -Fu..\src -FE..\.build -FU..\.build TestMidiChecks.pas
+fpc -Fu..\src -Fu..\..\RolandShared -FE..\.build -FU..\.build TestMidiChecks.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestDrums.pas
 fpc -Fu..\src -Fu..\..\RolandShared -FE..\.build -FU..\.build TestSettings.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestPatterns.pas

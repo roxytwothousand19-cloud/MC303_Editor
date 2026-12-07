@@ -9,17 +9,13 @@ unit uMc303MidiChecks;
 
 interface
 
+uses
+  uRolandMidiCheck;
+
 type
-  { Een regel: de instelling, wat er nu staat, hoe je het oplost ('|' = regeleinde) en of het klopt.
-    Clickable: een klik op de regel doet iets (de poort kiezen of de test herhalen). }
-  TMidiCheck = record
-    Caption: string;
-    Detail: string;
-    Fix: string;
-    Ok: Boolean;
-    Clickable: Boolean;
-  end;
-  TMidiChecks = array of TMidiCheck;
+  { De gedeelde regels (zie uRolandMidiCheck), hier ook onder dezelfde namen. }
+  TMidiCheck = uRolandMidiCheck.TMidiCheck;
+  TMidiChecks = uRolandMidiCheck.TMidiChecks;
 
   { Wat de verbinding nu weet. }
   TMidiStatus = record
@@ -41,13 +37,11 @@ const
   MIDI_CHECK_RX = 2;
   MIDI_CHECK_ANSWER = 3;
   MIDI_CHECK_COUNT = 4;
+  MC303_MIDI_OK_TEXT = 'ALL SETTINGS OK - YOU CAN USE THE OTHER PAGES';
+  MC303_MIDI_NOT_OK_TEXT = 'THE MC-303 CANNOT BE CONTROLLED YET';
 
 { Maakt de regels van de pagina uit de stand. }
 function BuildMidiChecks(const AStatus: TMidiStatus): TMidiChecks;
-{ True als alle regels kloppen (en er regels zijn). }
-function MidiChecksAllOk(const AChecks: TMidiChecks): Boolean;
-{ Dezelfde regels met dezelfde uitslag? (Om niet onnodig opnieuw te tekenen.) }
-function MidiChecksEqual(const A, B: TMidiChecks): Boolean;
 { De eindmelding onder de regels. }
 function MidiChecksSummary(const AChecks: TMidiChecks): string;
 
@@ -123,34 +117,12 @@ begin
   end;
 end;
 
-function MidiChecksAllOk(const AChecks: TMidiChecks): Boolean;
-var
-  i: Integer;
-begin
-  Result := Length(AChecks) > 0;
-  for i := 0 to High(AChecks) do
-    if not AChecks[i].Ok then
-      Result := False;
-end;
-
-function MidiChecksEqual(const A, B: TMidiChecks): Boolean;
-var
-  i: Integer;
-begin
-  Result := Length(A) = Length(B);
-  if not Result then Exit;
-  for i := 0 to High(A) do
-    if (A[i].Caption <> B[i].Caption) or (A[i].Detail <> B[i].Detail) or (A[i].Fix <> B[i].Fix) or
-       (A[i].Ok <> B[i].Ok) or (A[i].Clickable <> B[i].Clickable) then
-      Exit(False);
-end;
-
 function MidiChecksSummary(const AChecks: TMidiChecks): string;
 begin
   if MidiChecksAllOk(AChecks) then
-    Result := 'ALL SETTINGS OK - YOU CAN USE THE OTHER PAGES'
+    Result := MC303_MIDI_OK_TEXT
   else
-    Result := 'THE MC-303 CANNOT BE CONTROLLED YET';
+    Result := MC303_MIDI_NOT_OK_TEXT;
 end;
 
 end.

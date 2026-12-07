@@ -32,7 +32,7 @@ interface
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Graphics, uGlassButton, uKnob, uKnobPaint, uSegDisplay,
   uMc303Sysex, uMc303Tones, uMc303Registry, uMc303Page, uMc303PageEffects, uMc303PageMixer1,
-  uMc303PageMixer2, uMc303PageLfo, uMc303PageDrum, uMc303PageMidi, uMc303PagePatterns, uMc303PageScale, uMc303MidiChecks, uScaler, uMc303Settings;
+  uMc303PageMixer2, uMc303PageLfo, uMc303PageDrum, uMc303PageMidi, uMc303PagePatterns, uMc303PageScale, uMc303MidiChecks, uRolandMidiCheck, uRolandMidiView, uScaler, uMc303Settings;
 
 type
   TMc303Frame = class(TFrame)

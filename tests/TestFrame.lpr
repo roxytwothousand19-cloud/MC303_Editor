@@ -10,7 +10,7 @@ program TestFrame;
 
 uses
   Interfaces, Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, uGlassButton, uChoiceBox, uKnob, uFader, uMc303Sysex,
-  uMc303Tones, uMc303Registry, uMc303Frame, uMc303PageMidi, uMc303MidiChecks, uScaler, uMc303Page, uMc303PageMixer1, uMc303PageLfo,
+  uMc303Tones, uMc303Registry, uMc303Frame, uMc303PageMidi, uMc303MidiChecks, uRolandMidiCheck, uRolandMidiView, uScaler, uMc303Page, uMc303PageMixer1, uMc303PageLfo,
   uMc303PageDrum, uSegDisplay, Graphics, uMc303Settings, uMc303PagePatterns, ComCtrls;
 
 type
@@ -179,7 +179,7 @@ var
   lSink: TSink;
   lPage: TKnob;
   lButton: TGlassButton;
-  lView: TMidiCheckView;
+  lView: TRolandMidiView;
   lStatus: TMidiStatus;
   lKnob: TKnob;
   lW, lLeft, lTop: Integer;
@@ -346,8 +346,8 @@ begin
   lPage.Value := 5;
   lView := nil;
   for i := 0 to gAll.Count - 1 do
-    if TObject(gAll[i]) is TMidiCheckView then
-      lView := TMidiCheckView(gAll[i]);
+    if TObject(gAll[i]) is TRolandMidiView then
+      lView := TRolandMidiView(gAll[i]);
   Check('de MIDI-pagina heeft zijn regels-vlak', 'True', BoolToStr(lView <> nil, True));
   Check('de pagina is zichtbaar', 'True', BoolToStr(lView.Parent.Visible, True));
   FillChar(lStatus, SizeOf(lStatus), 0);

@@ -18,7 +18,7 @@ VSR-880 recorder software. It is not part of this repository, so clone it as a f
 ```
 delphi\
   RolandShared\          <- git clone https://codeberg.org/RamonvanderSluis/RolandShared.git RolandShared
-  MC303_V2\        <- this project
+  MC303_Editor\        <- this project
 ```
 
 The project expects it at `..\RolandShared` (the unit search path in `MC303.lpi` has `..\RolandShared`,
@@ -37,7 +37,7 @@ Documents\
     bgrabitmap\bgrabitmap\   <- the BGRABitmap units
   delphi\
     RolandShared\
-    MC303_V2\
+    MC303_Editor\
 ```
 
 ```

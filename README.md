@@ -11,13 +11,13 @@ hosted inside the VSR-880 recorder software.
 The Roland SysEx code (`uRolandSysEx`, `uRolandChannel`), RtMidi (the Pascal binding, DLLs and static
 libraries) and the reusable controls (knob, fader, LED display, glass button, ...) live in a separate
 repository,
-[RolandShared](https://codeberg.org/RamonvanderSluis/RolandShared), which is shared with the
+[RolandShared](https://github.com/roxytwothousand19-cloud/RolandShared), which is shared with the
 VSR-880 recorder software. It is not part of this repository, so clone it as a folder named
 `RolandShared`, next to this project:
 
 ```
 delphi\
-  RolandShared\          <- git clone https://codeberg.org/RamonvanderSluis/RolandShared.git RolandShared
+  RolandShared\          <- git clone https://github.com/roxytwothousand19-cloud/RolandShared.git RolandShared
   MC303_Editor\        <- this project
 ```
 
@@ -210,7 +210,7 @@ and `OnNeedRange`).
 ## Reusable controls
 
 The knobs, faders, LED displays, LED switches, glass buttons, the envelope drawing and the scaler are not
-part of this repository: they live in [RolandShared](https://codeberg.org/RamonvanderSluis/RolandShared)
+part of this repository: they live in [RolandShared](https://github.com/roxytwothousand19-cloud/RolandShared)
 (`RolandShared\controls`), so the VSR-880 software and other programs can use them too. They are plain units,
 not registered components: create them in code (see `src\uMc303Registry.pas` and the pages). The project
 files have `..\RolandShared\controls` in the unit search path. What each one does, the layers (model, paint and

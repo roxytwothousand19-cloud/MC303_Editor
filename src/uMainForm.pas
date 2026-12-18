@@ -3,30 +3,34 @@ unit uMainForm;
 {$mode objfpc}{$H+}
 
 { Het hoofdvenster van de standalone MC-303-editor. Het zet het editor-frame in een venster en
-  regelt de MIDI-verbinding: poorten kiezen, verbinden, verdraaide knoppen versturen en wat de
-  MC-303 terugmeldt op de knoppen zetten. Het frame zelf kent geen MIDI, zodat de VSR-880 het
-  later met zijn eigen verbinding kan hosten. }
+  regelt de MIDI-verbinding: verbinden, verdraaide knoppen versturen en wat de MC-303 terugmeldt op
+  de knoppen zetten. Het frame zelf kent geen MIDI, zodat de VSR-880 het later met zijn eigen
+  verbinding kan hosten.
+
+  De verbinding werkt zoals bij de VSR-recorder (TRolandWatch uit uRolandWatch): de poort kies je op
+  het MIDI-paneel door op de poortregel te klikken; dat paneel opent bij het opstarten vanzelf als de
+  MC-303 nog niet te bedienen is. Bij elke vraag "wie luistert?" gaat ook een systeemparameter (RQ1)
+  mee, zodat de controle ook werkt als de MC-303 de Identity Request niet beantwoordt. }
 
 interface
 
 uses
   Classes, SysUtils, StrUtils, Forms, Controls, StdCtrls, ExtCtrls, Dialogs, IniFiles,
-  uGlassButton, uChoiceBox, uMc303Registry, uMc303Frame, uMc303Sysex, uMc303MidiChecks, uMc303Settings, uMc303CopyDialog, uRolandSysEx,
-  uRolandChannel, uRolandConnection;
+  uGlassButton, uChoiceBox, uMc303Registry, uMc303Frame, uMc303Sysex, uMc303Settings, uMc303CopyDialog, uRolandSysEx,
+  uRolandChannel, uRolandConnection, uRolandWatch, uRolandMidiCheck;
 
 type
   TMainForm = class(TForm)
     Editor: TMc303Frame;
   private
     FChannel: TRolandChannel;
+    FWatch: TRolandWatch;
     FTimer: TTimer;
     FTopBar: TPanel;
-    FInBox: TChoiceBox;
-    FOutBox: TChoiceBox;
-    FConnect: TGlassButton;
     FScaleBox: TChoiceBox;
-    FTestUntil: Int64;                   // tot dit moment (ms) heet de MIDI-test "bezig"
-    FNextChecks: Int64;                  // wanneer de regels van de MIDI-pagina weer bijgewerkt worden
+    FStartMs: Int64;                     // het opstarten, voor het vanzelf openen van het MIDI-paneel
+    FMidiAutoShown: Boolean;
+    FNextChecks: Int64;                  // wanneer de regels van het MIDI-paneel weer bijgewerkt worden
     FStatus: TLabel;
     FLog: TMemo;
     FLogPanel: TPanel;                   // de balk "MIDI log" met daaronder het logvenster
@@ -38,13 +42,10 @@ type
     FFilesDir: string;                   // de map van de laatst gebruikte instellingenbestanden
     FLogOpen: Boolean;
     procedure BuildControls;
-    procedure FillPorts;
-    procedure SelectSaved(ABox: TChoiceBox; const AName: string);
+    procedure LoadSettings;
     procedure SaveSettings;
-    procedure ConnectClick(Sender: TObject);
-    procedure DoConnect;
-    procedure RunTest;
-    procedure NextPort;
+    function WatchOpen(Sender: TObject; const AInName, AOutName: string): Boolean;
+    procedure WatchAsk(Sender: TObject);
     procedure MidiCheckClick(Sender: TObject; AIndex: Integer);
     procedure RefreshChecks;
     procedure ScaleChange(Sender: TObject);
@@ -86,18 +87,23 @@ begin
   FChannel := TRolandChannel.Create(Mc303Profile, MC303_DEVICE_DEFAULT, 40, 'MC303');
   FChannel.OnDt1 := @ChannelDt1;
   FChannel.OnMidi := @ChannelMidi;
+  FWatch := TRolandWatch.Create(FChannel);
+  FWatch.OnOpen := @WatchOpen;
+  FWatch.OnAsk := @WatchAsk;
   BuildControls;
   Editor.OnParamChange := @ParamChange;
   Editor.OnNeedData := @NeedData;
   Editor.OnNeedRange := @NeedRange;
   Editor.OnMidiCheckClick := @MidiCheckClick;
-  FillPorts;
+  LoadSettings;
   FTimer := TTimer.Create(Self);
   FTimer.Interval := 10;
   FTimer.OnTimer := @TimerTick;
   if FScaleBox.ItemIndex < 0 then FScaleBox.ItemIndex := 0;
   ApplyScale;
-  Editor.ShowMidiPage;                 // zonder verbinding is dit het scherm dat telt
+  FStartMs := GetTickCount64;
+  FWatch.Connect(FStartMs);            // de bewaarde poort; het MIDI-paneel opent vanzelf als het niet lukt
+  RefreshChecks;
   UpdateStatus;
 end;
 
@@ -105,6 +111,7 @@ destructor TMainForm.Destroy;
 begin
   FTimer.Enabled := False;
   SaveSettings;
+  FWatch.Free;
   FChannel.Free;
   inherited Destroy;
 end;
@@ -121,44 +128,20 @@ begin
   FTopBar.ParentColor := False;
   FTopBar.Color := cPanelGrey;
 
-  lLabel := TLabel.Create(Self);
-  lLabel.Parent := FTopBar;
-  lLabel.Caption := 'MIDI in';
-  lLabel.SetBounds(8, 11, 44, 16);
-
-  FInBox := TChoiceBox.Create(Self);
-  FInBox.Parent := FTopBar;
-  FInBox.SetBounds(56, 6, 190, 24);
-
-  lLabel := TLabel.Create(Self);
-  lLabel.Parent := FTopBar;
-  lLabel.Caption := 'out';
-  lLabel.SetBounds(254, 11, 24, 16);
-
-  FOutBox := TChoiceBox.Create(Self);
-  FOutBox.Parent := FTopBar;
-  FOutBox.SetBounds(282, 6, 190, 24);
-
-  FConnect := TGlassButton.Create(Self);
-  FConnect.Parent := FTopBar;
-  FConnect.Caption := 'Connect';
-  FConnect.SetBounds(480, 3, 80, 30);
-  FConnect.OnClick := @ConnectClick;
-
   FStatus := TLabel.Create(Self);
   FStatus.Parent := FTopBar;
   lLabel := TLabel.Create(Self);
   lLabel.Parent := FTopBar;
   lLabel.Caption := 'size';
-  lLabel.SetBounds(568, 11, 28, 16);
+  lLabel.SetBounds(8, 11, 28, 16);
 
   FScaleBox := TChoiceBox.Create(Self);
   FScaleBox.Parent := FTopBar;
   FScaleBox.Items.CommaText := '100%,85%,70%';
-  FScaleBox.SetBounds(598, 6, 104, 24);
+  FScaleBox.SetBounds(38, 6, 104, 24);
   FScaleBox.OnChange := @ScaleChange;
 
-  FStatus.SetBounds(712, 11, 184, 16);
+  FStatus.SetBounds(152, 11, 600, 16);
 
   // het logvenster, met een balk erboven om het in en uit te klappen
   FLogPanel := TPanel.Create(Self);
@@ -212,44 +195,22 @@ begin
   SetLogOpen(True);
 end;
 
-procedure TMainForm.SelectSaved(ABox: TChoiceBox; const AName: string);
+{ De bewaarde poort, de schaal, het log en de map van de bestanden. }
+procedure TMainForm.LoadSettings;
 var
-  i: Integer;
-begin
-  i := RolandFindPort(ABox.Items, AName);
-  if i >= 0 then
-    ABox.ItemIndex := i;
-end;
-
-procedure TMainForm.FillPorts;
-var
-  lIns, lOuts: TStringList;
   lIni: TIniFile;
   lInName, lOutName: string;
 begin
-  lIns := TStringList.Create;
-  lOuts := TStringList.Create;
-  try
-    FChannel.ListPorts(lIns, lOuts);
-    FInBox.Items.Assign(lIns);
-    FOutBox.Items.Assign(lOuts);
-  finally
-    lOuts.Free;
-    lIns.Free;
-  end;
   lIni := TIniFile.Create(RolandIniName);
   try
     RolandReadPorts(lIni, lInName, lOutName);
-    SelectSaved(FInBox, lInName);
-    SelectSaved(FOutBox, lOutName);
+    FWatch.SetPorts(lInName, lOutName);
     FScaleBox.ItemIndex := lIni.ReadInteger('view', 'size', 0);
     SetLogOpen(lIni.ReadBool('view', 'log', True));
     FFilesDir := lIni.ReadString('files', 'dir', '');
   finally
     lIni.Free;
   end;
-  if (FInBox.ItemIndex < 0) and (FInBox.Items.Count > 0) then FInBox.ItemIndex := 0;
-  if (FOutBox.ItemIndex < 0) and (FOutBox.Items.Count > 0) then FOutBox.ItemIndex := 0;
 end;
 
 procedure TMainForm.SaveSettings;
@@ -259,7 +220,7 @@ begin
   try
     lIni := TIniFile.Create(RolandIniName);
     try
-      RolandWritePorts(lIni, FInBox.Text, FOutBox.Text);
+      RolandWritePorts(lIni, FWatch.InName, FWatch.OutName);
       if FScaleBox.ItemIndex >= 0 then lIni.WriteInteger('view', 'size', FScaleBox.ItemIndex);
       lIni.WriteBool('view', 'log', FLogOpen);
       if FFilesDir <> '' then lIni.WriteString('files', 'dir', FFilesDir);
@@ -271,104 +232,51 @@ begin
   end;
 end;
 
-procedure TMainForm.ConnectClick(Sender: TObject);
+{ Opent de poorten (vanuit het MIDI-paneel of bij het opstarten), bewaart de keuze en vraagt wat de
+  MC-303 nu heeft. }
+function TMainForm.WatchOpen(Sender: TObject; const AInName, AOutName: string): Boolean;
 begin
-  if FChannel.Connected then
+  Result := RolandConnect(FChannel, AInName, AOutName);
+  if Result then
   begin
-    FChannel.Close;
-    FConnect.Caption := 'Connect';
-  end
-  else
-    DoConnect;
-  UpdateStatus;
-  RefreshChecks;
-end;
-
-{ Opent de gekozen poorten en vraagt wat de MC-303 nu heeft. }
-procedure TMainForm.DoConnect;
-begin
-  if RolandConnect(FChannel, FInBox.Text, FOutBox.Text) then
-  begin
-    FConnect.Caption := 'Disconnect';
     SaveSettings;
     RequestAll;
     Editor.RequestVisible;
-    FTestUntil := GetTickCount64 + 2000;
   end;
 end;
 
-{ De test van de MIDI-pagina: nog eens vragen of de MC-303 antwoordt (Identity Request en een
-  systeemparameter). Het antwoord zet de regels op "klopt". }
-procedure TMainForm.RunTest;
+{ Bij elke vraag "wie luistert?" ook een systeemparameter opvragen: die beantwoordt de MC-303 zeker. }
+procedure TMainForm.WatchAsk(Sender: TObject);
 var
   lId: TMc303ParamId;
 begin
-  if not FChannel.Connected then
-  begin
-    DoConnect;
-    Exit;
-  end;
-  FChannel.ResetAnswer;
-  FChannel.RequestIdentity;
+  if not FChannel.Connected then Exit;
   for lId := Low(TMc303ParamId) to High(TMc303ParamId) do
     if Mc303Params[lId].Scope = msSystem then
     begin
       FChannel.RequestData(Mc303Addr(lId), 1);
       Break;
     end;
-  FTestUntil := GetTickCount64 + 2000;
 end;
 
-{ Een klik op de poortregel: de volgende poort van de lijst (als er meer zijn) en opnieuw verbinden. }
-procedure TMainForm.NextPort;
-begin
-  if FChannel.Connected then
-    FChannel.Close;
-  if FInBox.Items.Count > 0 then
-    FInBox.ItemIndex := (FInBox.ItemIndex + 1) mod FInBox.Items.Count;
-  if FOutBox.Items.Count > 0 then
-    FOutBox.ItemIndex := (FOutBox.ItemIndex + 1) mod FOutBox.Items.Count;
-  FConnect.Caption := 'Connect';
-  DoConnect;
-end;
-
+{ Een klik op een regel van het MIDI-paneel: de poortregel kiest de volgende poort, de andere
+  starten een verse test. }
 procedure TMainForm.MidiCheckClick(Sender: TObject; AIndex: Integer);
 begin
-  if AIndex = MIDI_CHECK_PORT then
-  begin
-    if FChannel.Connected then
-      NextPort
-    else
-      DoConnect;
-  end
+  if AIndex = 0 then
+    FWatch.CyclePort(GetTickCount64)
   else
-    RunTest;
+    FWatch.RunTest(GetTickCount64);
   UpdateStatus;
   RefreshChecks;
 end;
 
-{ Zet de stand van de verbinding als regels op de MIDI-pagina (de pagina tekent alleen opnieuw als er
-  iets veranderd is). }
+{ Zet de stand van de verbinding als regels op het MIDI-paneel (het paneel tekent alleen opnieuw als
+  er iets veranderd is). }
 procedure TMainForm.RefreshChecks;
-var
-  lStatus: TMidiStatus;
-  lModel: TBytes;
 begin
-  lStatus.InName := RolandStripPortIndex(FInBox.Text);
-  lStatus.OutName := RolandStripPortIndex(FOutBox.Text);
-  lStatus.Connected := FChannel.Connected;
-  lStatus.TxCount := FChannel.TxCount;
-  lStatus.RxCount := FChannel.RxCount;
-  lStatus.Answered := FChannel.Answered;
-  lStatus.Testing := FChannel.Connected and (not FChannel.Answered) and (GetTickCount64 < FTestUntil);
-  lStatus.DeviceId := FChannel.DeviceId;
-  lModel := FChannel.Profile.ModelId;
-  if Length(lModel) > 0 then
-    lStatus.ModelId := lModel[High(lModel)]
-  else
-    lStatus.ModelId := 0;
-  lStatus.Error := FChannel.LastError;
-  Editor.SetMidiChecks(BuildMidiChecks(lStatus));
+  Editor.SetMidiChecks(RolandWatchChecks(FWatch, GetTickCount64, 'MC-303',
+    'No answer from the MC-303. Check both MIDI cables and that the unit|is on (Device ID 10 is what the unit has by default).'));
 end;
 
 { De grootte van het scherm: 100%, 85% of 70% van het ontwerp. }
@@ -642,12 +550,24 @@ begin
 end;
 
 procedure TMainForm.TimerTick(Sender: TObject);
+var
+  lNow: Int64;
 begin
-  FChannel.Poll(GetTickCount64);
-  if GetTickCount64 >= FNextChecks then
+  lNow := GetTickCount64;
+  FChannel.Poll(lNow);
+  // de verbinding alleen bewaken zolang het paneel open is, of in de eerste seconden
+  FWatch.Tick(lNow, Editor.MidiVisible or not FMidiAutoShown);
+  if lNow >= FNextChecks then
   begin
-    FNextChecks := GetTickCount64 + 150;
+    FNextChecks := lNow + 150;
     RefreshChecks;
+  end;
+  if not FMidiAutoShown and (lNow - FStartMs >= 1500) then
+  begin
+    FMidiAutoShown := True;
+    RefreshChecks;
+    if not MidiChecksAllOk(Editor.MidiView.Checks) then
+      Editor.ShowMidiPage;
   end;
   UpdateStatus;
 end;
@@ -670,9 +590,10 @@ begin
     lText := 'not connected: ' + FChannel.LastError
   else
     lText := 'not connected';
+  if FWatch.OutName <> '' then
+    lText := RolandStripPortIndex(FWatch.OutName) + ': ' + lText;
   if FStatus.Caption <> lText then
     FStatus.Caption := lText;
-  FConnect.Down := FChannel.Connected;             // het ledje brandt als er verbonden is
 end;
 
 end.

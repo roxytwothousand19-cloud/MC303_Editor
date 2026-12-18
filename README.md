@@ -48,8 +48,10 @@ The program ends up in `bin\MC303.exe`.
 
 ## Using the editor
 
-Pick the MIDI in and out ports of the MC-303 at the top and press **Connect** (the choice is
-remembered in `MC303.ini` next to the program). On connecting the editor asks the MC-303 for its
+The editor connects to the port it used last time (remembered in `MC303.ini` next to the program).
+If that does not work, the MIDI SETUP panel opens by itself, as in the VSR-880 recorder software:
+click its port line to try the next port that has an input and an output with the same name. On
+connecting the editor asks the MC-303 for its
 current values, so the knobs go to where the unit is. Turning a knob sends the value to the MC-303
 (only the last value per parameter is sent while you drag, with at least 40 ms between messages),
 and a value the MC-303 sends is shown on the knob without being sent back. The box at the bottom
@@ -109,15 +111,16 @@ The tabs at the top (or the knob at the top right, which stays in step with them
   in the manual, see `docs/rhythm-sets.md`) and its Mute group; the list "sound names of" in the header
   follows the rhythm part that uses the map until you pick a set. The defaults shown before the unit has
   answered are guesses; the manual gives none for these settings.
-- **MIDI setup**: the same screen as the MIDI tab of the VSR-880 recorder software: an orange panel with
-  one line per setting and a tick or a red cross on the right. The lines are the MIDI port (the chosen
-  in and out), MIDI OUT (TX) open, MIDI IN (RX) open, and whether the MC-303 answers (it shows the
-  Device ID and the model). What does not tick says how to fix it, and as in the VSR the MIDI tab is
-  orange as long as one of the lines does not tick. A click on a line does something:
-  on the port line it connects, or (when connected) takes the next port and connects again; on the
-  other lines it repeats the test (an Identity Request and a system parameter). The editor shows this
-  page when it starts. The frame draws it from the lines the host gives it (`SetMidiChecks`, made by
-  `uMc303MidiChecks` from the state of the connection) and does not open MIDI itself.
+- **MIDI setup** is not a page but a button in the place of a tab: it opens the MIDI SETUP panel, the same
+  screen as the MIDI tab of the VSR-880 recorder software. It floats over the page; the X closes it. It is
+  an orange panel with one line per setting and a tick or a red cross on the right: the MIDI port, MIDI
+  OUT (TX) open, MIDI IN (RX) open, and whether the MC-303 answers (in the last 8 seconds). What does not
+  tick says how to fix it, and as in the VSR the button is orange as long as one of the lines does not
+  tick. A click on the port line takes the next port and connects; a click on another line starts a fresh
+  test (an Identity Request and a system parameter). While the panel is open the editor keeps asking
+  whether the MC-303 is there. It opens by itself at start when something does not tick. The frame draws
+  the lines the host gives it (`SetMidiChecks`, made with `RolandWatchChecks` from `uRolandWatch` in
+  RolandShared) and does not open MIDI itself.
 - **patterns** (reference): the preset patterns (A-01 to C-33: tempo, measures, name, author), the preset
   phrases (E-01 to i-11: category, type, measures) and the arpeggio styles (style, motifs, beat pattern,
   accent and shuffle rate) from the manual (pp. 94-98), in lists you can search. Click an arpeggio style
@@ -132,7 +135,7 @@ The tabs at the top (or the knob at the top right, which stays in step with them
   temperament, the default). The cents are shown under each knob. Three buttons set an example tuning
   from the manual (p. 114) for the shown part: equal, just (keynote C) and Arabian.
 
-The ports can still be chosen with the boxes in the bar at the top. The **size** box there shows the
+The **size** box in the bar at the top shows the
 whole editor at 100%, 85% or 70% of its design size (see "Scaling" below); the choice is remembered in
 `MC303.ini`. See `docs\screens-check.md` for what has to be different from the old program. The part
 parameters rely on the part blocks that still have to be confirmed on a real MC-303 (see the same
@@ -190,7 +193,6 @@ unit of its own, so a page can be built, tested and loaded in a host without the
 | mixer setup 2 | `uMc303PageMixer2` | `TMixer2Page` |
 | LFO/ADSR | `uMc303PageLfo` | `TLfoPage` |
 | drum setup | `uMc303PageDrum` | `TDrumPage` |
-| MIDI setup | `uMc303PageMidi` | `TMidiPage` |
 | patterns | `uMc303PagePatterns` | `TPatternsPage` |
 | scale tune | `uMc303PageScale` | `TScalePage` |
 
@@ -222,7 +224,7 @@ value), in `TMc303Page` (the rows that light up, and scaling with `TScaler`) and
 pixels at 100%), for a smaller window or a panel in the host; `ScaledWidth` and `ScaledHeight` give the
 size the host has to give the frame. Controls built later (the drum rows are built the first time you
 open the page) are put on the current scale when they are built. The top bar of the stand-alone window
-(ports, connect, size) does not scale; the smallest size (70%, 630 pixels wide) still shows all of it.
+(size and status) does not scale; the smallest size (70%, 630 pixels wide) still shows all of it.
 
 ## Tests
 
@@ -232,7 +234,6 @@ Console programs, built with FPC from the `tests` folder:
 mkdir ..\.build
 fpc -Fu..\src -Fu..\..\RolandShared -FE..\.build -FU..\.build TestMc303Sysex.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestMc303Tones.pas
-fpc -Fu..\src -Fu..\..\RolandShared -FE..\.build -FU..\.build TestMidiChecks.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestDrums.pas
 fpc -Fu..\src -Fu..\..\RolandShared -FE..\.build -FU..\.build TestSettings.pas
 fpc -Fu..\src -FE..\.build -FU..\.build TestPatterns.pas
@@ -244,8 +245,6 @@ fpc -Fu..\..\RolandShared\rtmidi\rtmidi-dll -FE..\.build -FU..\.build ListMidiPo
   the drum setup for both maps and all 128 notes).
 - `TestMc303Tones` checks the tone list (the number of tones per bank, unique and consecutive
   numbers, and the tones named in the Roland notes) and the note names.
-- `TestMidiChecks` checks the lines of the MIDI page for each state of the connection (which tick,
-  the texts, comparing).
 - `TestDrums` checks the rhythm set sound names (every note has a name in every set, the Mute groups,
   the order of the sets and a number of names that could be read clearly from the manual).
 - `TestSettings` checks the settings file: the lines, that every parameter reads back (lowest and
@@ -257,8 +256,8 @@ fpc -Fu..\..\RolandShared\rtmidi\rtmidi-dll -FE..\.build -FU..\.build ListMidiPo
 `TestFrame` builds the whole screen without MIDI and checks the pages: values set with `SetParam` end
 up on the right controls (also the instrument names and rhythm parts), the same parameter on two pages
 stays equal, a page asks for the right data when you open it (the drum rows are built only the first time),
-the drum map and the LFO part switch the knobs, the MIDI page shows the lines it is given and
-reports a click, the mouse over a control shows its value in the header and lights its row (mixer,
+the drum map and the LFO part switch the knobs, the MIDI SETUP panel opens from its button and from the page knob (and the page stays), shows the lines
+it is given and reports a click, the mouse over a control shows its value in the header and lights its row (mixer,
 LFO table, drum page), scaling to 70% and back gives the exact starting layout (also for the drum rows built
 later), and a user change is reported. It opens a window for a
 moment (needs the LCL, so it is built with lazbuild):

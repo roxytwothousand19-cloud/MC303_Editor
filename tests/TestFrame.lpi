@@ -83,17 +83,6 @@
         <ResourceBaseClass Value="Frame"/>
       </Unit>
       <Unit>
-        <Filename Value="..\src\uMc303PageMidi.pas"/>
-        <IsPartOfProject Value="True"/>
-        <ComponentName Value="MidiPage"/>
-        <HasResources Value="True"/>
-        <ResourceBaseClass Value="Frame"/>
-      </Unit>
-      <Unit>
-        <Filename Value="..\src\uMc303MidiChecks.pas"/>
-        <IsPartOfProject Value="True"/>
-      </Unit>
-      <Unit>
         <Filename Value="..\..\RolandShared\controls\uScaler.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>

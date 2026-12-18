@@ -17,9 +17,12 @@ unit uMc303Frame;
                                         ritme, assign en de ontvangstschakelaars;
     LFO/ADSR        uMc303PageLfo       een part tegelijk: golfvorm, tabel van 6 bronnen x 11 waarden, envelope;
     drum setup      uMc303PageDrum      per kaart en per noot de drum-instellingen;
-    MIDI setup      uMc303PageMidi      dezelfde regels als het MIDI-tabblad van de VSR-880 (de host levert ze);
     patterns        uMc303PagePatterns  naslag: preset patterns, phrases en arpeggio-stijlen (geen MIDI);
     scale tuning    uMc303PageScale     per part de 12 noten (C t/m B) fijn stemmen, met drie voorbeeldstemmingen.
+  Het MIDI-paneel (MIDI SETUP) is geen pagina maar zweeft, zoals bij de VSR-880, midden boven de
+  pagina's: de knop "MIDI setup" (op de plek van een tabblad, oranje zolang er iets niet klopt) of
+  ShowMidiPage opent het, de X sluit het. De regels levert de host (SetMidiChecks, zie RolandWatchChecks
+  in uRolandWatch); een klik op een regel gaat naar OnMidiCheckClick.
   Een host kan ook alleen de pagina's laden die hij wil: maak ze met TXxxPage.Create, zet Parent en roep
   Setup met een TMc303Registry aan.
 
@@ -32,7 +35,12 @@ interface
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Graphics, uGlassButton, uKnob, uKnobPaint, uSegDisplay,
   uMc303Sysex, uMc303Tones, uMc303Registry, uMc303Page, uMc303PageEffects, uMc303PageMixer1,
-  uMc303PageMixer2, uMc303PageLfo, uMc303PageDrum, uMc303PageMidi, uMc303PagePatterns, uMc303PageScale, uMc303MidiChecks, uRolandMidiCheck, uRolandMidiView, uScaler, uMc303Settings;
+  uMc303PageMixer2, uMc303PageLfo, uMc303PageDrum, uMc303PagePatterns, uMc303PageScale, uRolandMidiCheck, uRolandMidiView, uScaler, uMc303Settings;
+
+const
+  MC303_MIDI_PAGE = 5;                 // de plek van "MIDI setup" op de paginaknop: het MIDI-paneel
+  MC303_MIDI_OK_TEXT = 'ALL SETTINGS OK - YOU CAN CLOSE THIS SCREEN';
+  MC303_MIDI_NOT_OK_TEXT = 'THE MC-303 CANNOT BE CONTROLLED YET';
 
 type
   TMc303Frame = class(TFrame)
@@ -40,8 +48,9 @@ type
   private
     FRegistry: TMc303Registry;
     FHeader: TPanel;
-    FPages: array[0..7] of TMc303Page;
-    FMidi: TMidiPage;
+    FPages: array[0..7] of TMc303Page;           // plek 5 (MIDI setup) is leeg: dat is het MIDI-paneel
+    FChecks: TRolandMidiView;                    // het MIDI-paneel, zwevend boven de pagina's
+    FCurrentPage: Integer;
     FScaler: TScaler;
     FScale: Integer;
     FOnMidiCheckClick: TMidiCheckClickEvent;
@@ -61,6 +70,9 @@ type
     procedure AddPage(AIndex: Integer; APage: TMc303Page);
     procedure PageChange(Sender: TObject);
     procedure MidiCheckClick(Sender: TObject; AIndex: Integer);
+    procedure MidiClose(Sender: TObject);
+    procedure PlaceChecks;
+    function GetMidiVisible: Boolean;
     procedure HoverChange(Sender: TObject; AIndex: Integer);
     procedure ShowValue(AId: TMc303ParamId; APart, AValue: Integer; APin: Boolean);
     procedure UserChange(Sender: TObject; AId: TMc303ParamId; APart, AValue: Integer);
@@ -79,7 +91,7 @@ type
     { Kiest een instrument voor een part: AValue is CC#00 * 128 + (PC - 1), zie uMc303Tones. Dit is
       wat het keuzemenu doet; het zet de naam in het vakje en meldt het via OnParamChange. }
     procedure SelectTone(APart, AValue: Integer);
-    { De regels van de MIDI-pagina (zie uMc303MidiChecks); de host maakt ze uit de stand van zijn
+    { De regels van het MIDI-paneel (zie RolandWatchChecks); de host maakt ze uit de stand van zijn
       verbinding en roept dit aan als er iets veranderd is. Zelfde regels = niets opnieuw tekenen. }
     procedure SetMidiChecks(const AChecks: TMidiChecks);
     { Alle waarden die het scherm kent (van de MC-303 gelezen of door de gebruiker gezet) als regels van
@@ -100,15 +112,19 @@ type
     function ParamValue(AId: TMc303ParamId; APart: Integer): Integer;
     { Vraagt (via OnNeedData) alle part-parameters van deel APart op, zodat ze bekend zijn voor CopyPart. }
     procedure RequestPart(APart: Integer);
-    { Toont de MIDI-pagina (bijvoorbeeld bij het starten zolang er niet verbonden is). }
+    { Toont het MIDI-paneel (bijvoorbeeld bij het starten zolang er niet verbonden is). }
     procedure ShowMidiPage;
+    { Het MIDI-paneel is open (de host bewaakt de verbinding dan). }
+    property MidiVisible: Boolean read GetMidiVisible;
+    { Het MIDI-paneel zelf. }
+    property MidiView: TRolandMidiView read FChecks;
     { Schaalt het hele scherm naar een percentage van het ontwerp (100 = 900 x 554 pixels). De host
       zet daarna zijn paneel of venster op ScaledWidth x ScaledHeight. }
     procedure SetScale(APercent: Integer);
     function ScaledWidth: Integer;
     function ScaledHeight: Integer;
     property Scale: Integer read FScale;
-    { Een klik op een regel van de MIDI-pagina: poort kiezen of de test herhalen. }
+    { Een klik op een regel van het MIDI-paneel: poort kiezen of de test herhalen. }
     property OnMidiCheckClick: TMidiCheckClickEvent read FOnMidiCheckClick write FOnMidiCheckClick;
     property OnParamChange: TMc303ParamEvent read FOnParamChange write FOnParamChange;
     property OnNeedData: TMc303NeedEvent read FOnNeedData write FOnNeedData;
@@ -136,11 +152,17 @@ begin
   AddPage(2, TMixer2Page.Create(Self));
   AddPage(3, TLfoPage.Create(Self));
   AddPage(4, TDrumPage.Create(Self));
-  FMidi := TMidiPage.Create(Self);
-  AddPage(5, FMidi);
-  FMidi.OnCheckClick := @MidiCheckClick;
   AddPage(6, TPatternsPage.Create(Self));
   AddPage(7, TScalePage.Create(Self));
+  // het MIDI-paneel, als laatste gemaakt zodat het boven de pagina's ligt
+  FChecks := TRolandMidiView.Create(Self);
+  FChecks.Parent := Self;
+  FChecks.Title := 'MIDI SETUP';
+  FChecks.OkText := MC303_MIDI_OK_TEXT;
+  FChecks.NotOkText := MC303_MIDI_NOT_OK_TEXT;
+  FChecks.OnCheckClick := @MidiCheckClick;
+  FChecks.OnClose := @MidiClose;
+  FChecks.Visible := False;
   FScale := 100;
   PageChange(nil);
 end;
@@ -228,30 +250,43 @@ begin
     FTabs[i].Down := (i = 0);
     FTabs[i].OnClick := @TabClick;
   end;
+  FTabs[5].GroupIndex := 0;                    // geen tabblad maar een knop: opent het MIDI-paneel
   FTabs[5].Tint := cAlertOrange;               // tot de host meldt dat alles klopt (SetMidiChecks)
 end;
 
 procedure TMc303Frame.TabClick(Sender: TObject);
 begin
-  FPageKnob.Value := (Sender as TGlassButton).Tag;     // meldt PageChange via OnChange
+  if (Sender as TGlassButton).Tag = MC303_MIDI_PAGE then
+    ShowMidiPage
+  else
+    FPageKnob.Value := (Sender as TGlassButton).Tag;     // meldt PageChange via OnChange
 end;
 
 procedure TMc303Frame.PageChange(Sender: TObject);
 var
   i: Integer;
 begin
+  // de knop op "MIDI setup": het paneel openen en op de vorige pagina blijven
+  if FPageKnob.Value = MC303_MIDI_PAGE then
+  begin
+    FPageKnob.SetValueSilent(FCurrentPage);
+    ShowMidiPage;
+    Exit;
+  end;
+  FCurrentPage := FPageKnob.Value;
   // de pagina bouwt zo nodig (de drum-setup) en vraagt wat in beeld komt
   if Sender <> nil then
-    FPages[FPageKnob.Value].Activate;
+    FPages[FCurrentPage].Activate;
   for i := Low(FPages) to High(FPages) do
-    FPages[i].Visible := (i = FPageKnob.Value);
-  if FTabs[FPageKnob.Value] <> nil then
-    FTabs[FPageKnob.Value].Down := True;
+    if FPages[i] <> nil then
+      FPages[i].Visible := (i = FCurrentPage);
+  if FTabs[FCurrentPage] <> nil then
+    FTabs[FCurrentPage].Down := True;
 end;
 
 procedure TMc303Frame.RequestVisible;
 begin
-  FPages[FPageKnob.Value].RequestData;
+  FPages[FCurrentPage].RequestData;
 end;
 
 { ---- instellingen opslaan en laden ---- }
@@ -359,8 +394,13 @@ end;
 { ---- de MIDI-pagina en de schaal ---- }
 
 procedure TMc303Frame.SetMidiChecks(const AChecks: TMidiChecks);
+var
+  lCount: Integer;
 begin
-  FMidi.SetChecks(AChecks);
+  lCount := Length(FChecks.Checks);
+  FChecks.SetChecks(AChecks);
+  if Length(AChecks) <> lCount then
+    PlaceChecks;
   // zoals in de VSR: het MIDI-tabblad is oranje zolang er iets niet klopt
   if MidiChecksAllOk(AChecks) then
     FTabs[5].Tint := clNone
@@ -370,13 +410,44 @@ end;
 
 procedure TMc303Frame.ShowMidiPage;
 begin
-  FPageKnob.Value := 5;                        // meldt PageChange via OnChange
+  PlaceChecks;
+  FChecks.Visible := True;
+  FChecks.BringToFront;
+end;
+
+function TMc303Frame.GetMidiVisible: Boolean;
+begin
+  Result := FChecks.Visible;
+end;
+
+{ Midden boven de pagina's, op de maat van het scherm en de gekozen schaal. }
+procedure TMc303Frame.PlaceChecks;
+var
+  lDpi: Single;
+  lWidth, lHeight, lTop: Integer;
+begin
+  lDpi := 1;
+  if Screen.PixelsPerInch > 96 then
+    lDpi := Screen.PixelsPerInch / 96;
+  FChecks.FixedScale := lDpi * FScale / 100;
+  lWidth := FChecks.PreferredWidth;
+  lHeight := FChecks.PreferredHeight(Length(FChecks.Checks));
+  lTop := FHeader.Height + (ClientHeight - FHeader.Height - lHeight) div 2;
+  if lTop < FHeader.Height then
+    lTop := FHeader.Height;
+  FChecks.SetBounds((ClientWidth - lWidth) div 2, lTop, lWidth, lHeight);
+  FChecks.Invalidate;
 end;
 
 procedure TMc303Frame.MidiCheckClick(Sender: TObject; AIndex: Integer);
 begin
   if Assigned(FOnMidiCheckClick) then
     FOnMidiCheckClick(Self, AIndex);
+end;
+
+procedure TMc303Frame.MidiClose(Sender: TObject);
+begin
+  FChecks.Visible := False;
 end;
 
 const
@@ -405,7 +476,10 @@ begin
   FScaler.Apply(FHeader, APercent);              // de kop
   FHeader.Height := ScaleValue(84, APercent);
   for i := Low(FPages) to High(FPages) do
-    FPages[i].SetScale(APercent);
+    if FPages[i] <> nil then
+      FPages[i].SetScale(APercent);
+  if FChecks.Visible then
+    PlaceChecks;
 end;
 
 { ---- berichten ---- }
@@ -417,7 +491,8 @@ begin
   if (APart < 0) or (APart > MC303_MAX_SLOT) then Exit;
   FRegistry.SetValue(AId, APart, AValue);
   for i := Low(FPages) to High(FPages) do
-    FPages[i].ValuesChanged(AId, APart);
+    if FPages[i] <> nil then
+      FPages[i].ValuesChanged(AId, APart);
 end;
 
 procedure TMc303Frame.SelectTone(APart, AValue: Integer);
@@ -432,7 +507,8 @@ var
   i: Integer;
 begin
   for i := Low(FPages) to High(FPages) do
-    FPages[i].ValuesChanged(AId, APart);
+    if FPages[i] <> nil then
+      FPages[i].ValuesChanged(AId, APart);
   ShowValue(AId, APart, AValue, True);
   if Assigned(FOnParamChange) then
     FOnParamChange(Self, AId, APart, AValue);
@@ -485,7 +561,8 @@ begin
     FValueDisplay.Value := FPinnedValue;
   end;
   for i := Low(FPages) to High(FPages) do
-    FPages[i].Hover(AIndex);
+    if FPages[i] <> nil then
+      FPages[i].Hover(AIndex);
 end;
 
 procedure TMc303Frame.NeedData(Sender: TObject; AFirst, ALast: TMc303ParamId; APart: Integer);

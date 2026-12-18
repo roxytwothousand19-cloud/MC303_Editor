@@ -10,7 +10,7 @@ program TestFrame;
 
 uses
   Interfaces, Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, uGlassButton, uChoiceBox, uKnob, uFader, uMc303Sysex,
-  uMc303Tones, uMc303Registry, uMc303Frame, uMc303PageMidi, uMc303MidiChecks, uRolandMidiCheck, uRolandMidiView, uScaler, uMc303Page, uMc303PageMixer1, uMc303PageLfo,
+  uMc303Tones, uMc303Registry, uMc303Frame, uRolandMidiCheck, uRolandMidiView, uScaler, uMc303Page, uMc303PageMixer1, uMc303PageLfo,
   uMc303PageDrum, uSegDisplay, Graphics, uMc303Settings, uMc303PagePatterns, ComCtrls;
 
 type
@@ -180,7 +180,7 @@ var
   lPage: TKnob;
   lButton: TGlassButton;
   lView: TRolandMidiView;
-  lStatus: TMidiStatus;
+  lChecks: TMidiChecks;
   lKnob: TKnob;
   lW, lLeft, lTop: Integer;
   lHead: TSegDisplay;
@@ -342,44 +342,44 @@ begin
   Check('terug naar part 1: zijn BEND pitch', '68', KnobValue('BEND Pitch Control', 1));
   Check('...en zijn aangepaste PAf-cel', '100', KnobValue('PAf LFO1 Rate Control', 1));
 
-  // de MIDI-pagina: dezelfde regels als het MIDI-tabblad van de VSR-880
-  lPage.Value := 5;
-  lView := nil;
-  for i := 0 to gAll.Count - 1 do
-    if TObject(gAll[i]) is TRolandMidiView then
-      lView := TRolandMidiView(gAll[i]);
-  Check('de MIDI-pagina heeft zijn regels-vlak', 'True', BoolToStr(lView <> nil, True));
-  Check('de pagina is zichtbaar', 'True', BoolToStr(lView.Parent.Visible, True));
-  FillChar(lStatus, SizeOf(lStatus), 0);
-  lStatus.InName := 'Loop';
-  lStatus.OutName := 'Loop';
-  lStatus.DeviceId := $10;
-  lStatus.ModelId := 3;
-  lFrame.SetMidiChecks(BuildMidiChecks(lStatus));
+  // het MIDI-paneel: dezelfde regels als het MIDI-tabblad van de VSR-880, zwevend boven de pagina's
+  lPage.Value := 3;
+  lView := lFrame.MidiView;
+  Check('het MIDI-paneel is er', 'True', BoolToStr(lView <> nil, True));
+  Check('het paneel is eerst dicht', 'False', BoolToStr(lFrame.MidiVisible, True));
   lButton := nil;
   for i := 0 to gAll.Count - 1 do
     if (TObject(gAll[i]) is TGlassButton) and (TGlassButton(gAll[i]).Caption = 'MIDI setup') then
       lButton := TGlassButton(gAll[i]);
-  Check('niet verbonden: het MIDI-tabblad is oranje', IntToStr(Integer(cAlertOrange)), IntToStr(Integer(lButton.Tint)));
+  lButton.Click;
+  Check('de knop MIDI setup opent het paneel', 'True', BoolToStr(lFrame.MidiVisible, True));
+  Check('...en de pagina blijft staan', '3', IntToStr(lPage.Value));
+  lView.OnClose(lView);
+  Check('de X sluit het paneel', 'False', BoolToStr(lFrame.MidiVisible, True));
+  lPage.Value := 5;
+  Check('de paginaknop op MIDI setup opent het paneel', 'True', BoolToStr(lFrame.MidiVisible, True));
+  Check('...en springt terug naar de vorige pagina', '3', IntToStr(lPage.Value));
+  Check('...die zichtbaar blijft', 'True', BoolToStr(KnobWith('MOD Pitch Control', 1).Parent.Visible, True));
+
+  SetLength(lChecks, 4);
+  for i := 0 to 3 do
+  begin
+    lChecks[i].Caption := 'regel ' + IntToStr(i);
+    lChecks[i].Ok := i < 2;
+    lChecks[i].Clickable := True;
+  end;
+  lFrame.SetMidiChecks(lChecks);
   Check('er zijn 4 regels', '4', IntToStr(Length(lView.Checks)));
-  Check('niet verbonden: de poortregel klopt niet', 'False', BoolToStr(lView.Checks[MIDI_CHECK_PORT].Ok, True));
-  lStatus.Connected := True;
-  lStatus.TxCount := 5;
-  lStatus.RxCount := 5;
-  lStatus.Answered := True;
-  lFrame.SetMidiChecks(BuildMidiChecks(lStatus));
-  Check('verbonden en beantwoord: alles klopt', 'True', BoolToStr(MidiChecksAllOk(lView.Checks), True));
-  Check('...en het MIDI-tabblad is weer gewoon', IntToStr(Integer(clNone)), IntToStr(Integer(lButton.Tint)));
-  lStatus.Answered := False;
-  lFrame.SetMidiChecks(BuildMidiChecks(lStatus));
-  Check('de recorder antwoordt niet meer: weer oranje', IntToStr(Integer(cAlertOrange)), IntToStr(Integer(lButton.Tint)));
-  lStatus.Answered := True;
-  lFrame.SetMidiChecks(BuildMidiChecks(lStatus));
-  Check('de antwoordregel noemt Device ID en Model', 'Device ID 10   Model 03',
-    lView.Checks[MIDI_CHECK_ANSWER].Detail);
+  Check('niet alles goed: de knop is oranje', IntToStr(Integer(cAlertOrange)), IntToStr(Integer(lButton.Tint)));
+  Check('het paneel past bij 4 regels', IntToStr(lView.PreferredHeight(4)), IntToStr(lView.Height));
+  for i := 0 to 3 do
+    lChecks[i].Ok := True;
+  lFrame.SetMidiChecks(lChecks);
+  Check('alles goed: de knop is weer gewoon', IntToStr(Integer(clNone)), IntToStr(Integer(lButton.Tint)));
   lFrame.OnMidiCheckClick := @lSink.OnMidiClick;
-  lView.OnCheckClick(lView, MIDI_CHECK_RX);                   // wat een klik op een regel doorgeeft
+  lView.OnCheckClick(lView, 2);                               // wat een klik op een regel doorgeeft
   Check('een klik op een regel komt bij de host', '2', IntToStr(lSink.LastMidiClick));
+  lView.OnClose(lView);
 
   // schalen: alles rekent vanaf de ontwerpmaat, dus terug naar 100% geeft precies het begin
   lPage.Value := 3;
@@ -583,7 +583,9 @@ begin
   for i := 0 to gAll.Count - 1 do
     if (TObject(gAll[i]) is TGlassButton) and (TGlassButton(gAll[i]).Caption = 'MIDI setup') then
       lButton := TGlassButton(gAll[i]);
-  Check('ShowMidiPage zet het MIDI-tabblad', 'True', BoolToStr(lButton.Down, True));
+  Check('ShowMidiPage opent het MIDI-paneel', 'True', BoolToStr(lFrame.MidiVisible, True));
+  Check('...en de MIDI-knop blijft een knop (geen tabblad)', 'False', BoolToStr(lButton.Down, True));
+  lFrame.MidiView.OnClose(lFrame.MidiView);
   lPage.Value := 0;
 
   // de master-instellingen in de kop

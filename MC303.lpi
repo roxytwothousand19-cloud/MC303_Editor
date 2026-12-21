@@ -30,6 +30,10 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
+        <Filename Value="..\RolandShared\uRolandWatch.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
         <Filename Value="src\uMainForm.pas"/>
         <IsPartOfProject Value="True"/>
         <ComponentName Value="MainForm"/>
@@ -193,6 +197,22 @@
       </Unit>
       <Unit>
         <Filename Value="..\RolandShared\uRolandChannel.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\RolandShared\controls\uRolandMidiView.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\RolandShared\rtmidi\rtmidi-dll\RtMidi.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\RolandShared\uRolandConnection.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\RolandShared\uRolandMidiCheck.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
     </Units>

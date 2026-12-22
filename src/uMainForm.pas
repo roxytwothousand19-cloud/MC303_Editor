@@ -17,7 +17,7 @@ interface
 uses
   Classes, SysUtils, StrUtils, Forms, Controls, StdCtrls, ExtCtrls, Dialogs, IniFiles,
   uGlassButton, uChoiceBox, uMc303Registry, uMc303Frame, uMc303Sysex, uMc303Settings, uMc303CopyDialog, uRolandSysEx,
-  uRolandChannel, uRolandConnection, uRolandWatch, uRolandMidiCheck;
+  uRolandChannel, uRolandConnection, uRolandPaths, uRolandWatch, uRolandMidiCheck;
 
 type
   TMainForm = class(TForm)
